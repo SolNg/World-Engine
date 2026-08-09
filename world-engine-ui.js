@@ -5997,6 +5997,14 @@ window.WORLD_ENGINE_UI = (function() {
   // Nhật ký cập nhật của Công Cụ Nhân Vật, tách riêng khỏi CHANGELOG của Công Cụ Thế Giới
   // vì hai engine đánh số phiên bản độc lập.
   const NPC_CHANGELOG = [
+    { version: '1.4.0', date: '2026-08-09', items: [
+      'Khoá nhân cách cho nút "Đang làm gì?": đoạn tự sự bị ràng theo ba thứ — trạng thái đã chốt (ghi trọng thương thì không nhảy nhót), nhận thức (chỉ nghĩ được về điều họ đã biết), và năng lực biểu đạt (trẻ con, nông phu và học giả nghĩ bằng vốn từ khác nhau). Thêm lời dặn rằng nhạt nhẽo, chờ đợi, nghỉ ngơi đều là trạng thái hợp lệ — nhân vật không xoay quanh người chơi.',
+      'Sửa lỗi rò nhận thức ở nút "Đang làm gì?": trước đây prompt gửi kèm TÓM TẮT THẾ GIỚI, tức là đưa cho mô hình đúng những chuyện nhân vật chưa chắc biết rồi bảo nó viết dòng suy nghĩ của người đó. Giờ gửi tri thức của chính nhân vật, không gửi tóm tắt thế giới.',
+      'Ba đường tri thức: mỗi mục tri thức thu được phải đi qua đường vật lý (có mặt tại đó), đường thông tin (có người kể), hoặc đường nhân quả (suy ra từ điều đã biết), và mô hình phải ghi rõ đường nào. Engine kiểm được đường vật lý — nhân vật đang trên đường mà khai "chứng kiến" thì bị hạ xuống "nghe đồn" và ghi vào Sổ Mâu Thuẫn.',
+      'Sổ phủ vùng: ghi lần cuối mỗi vùng được ngó tới. Nhân vật ở vùng nguội được cộng điểm khi chọn cho hoạt động ngầm, vùng chưa từng có tên trong sổ được cộng cao nhất. Không có vế này thì "ở gần người chơi" cộng 30 điểm mỗi lượt sẽ vĩnh viễn thắng, và chỗ nào người chơi không lai vãng thì đóng băng hàng trăm lượt — mỗi lượt riêng lẻ đều chọn đúng, gộp lại mới thấy cả một vùng đã chết. Tóm tắt trang chủ thêm dòng "Lâu chưa ngó".',
+      'Chỉ mục chống đẻ trùng: prompt hoạt động ngầm giờ kèm danh sách tin đồn và dấu vết đã có, không chỉ tuyến hệ quả. Danh sách trùng lặp là kiểu phình vô hình — mỗi mục nhìn riêng thì hợp lý, gộp lại mới thấy nói đi nói lại một việc.',
+      'Ý tưởng khoá nhân cách, chỉ mục sự việc, ba chuỗi lan truyền và sổ phủ vùng tham khảo từ world-backstage v2.2.0 và v2.3.0 (h675786161-prog, giấy phép MIT).'
+    ] },
     { version: '1.3.0', date: '2026-08-05', items: [
       'Mô hình viết đoạn Tình Hình Nhân Vật thành văn xuôi, giống Tóm Tắt Thế Giới bên Công Cụ Thế Giới. Chạy thành pha thứ ba sau trích xuất và hoạt động ngầm, tốn thêm một lượt gọi API ngắn mỗi lượt.',
       'Prompt viết tóm tắt bị siết chặt: chỉ được diễn đạt lại bản kê đưa vào, cấm thêm nhân vật, địa danh hay sự việc, cấm phán đoán chuyện sắp tới. Tóm tắt bịa thì tệ hơn không có tóm tắt — người chơi tin vào nó rồi tưởng truyện đã xảy ra như thế.',
@@ -7033,9 +7041,11 @@ window.WORLD_ENGINE_UI = (function() {
         'Eirlys <b>không bao giờ tự sửa gì</b>, kể cả khi bật. Nó chỉ được đề nghị, bạn bấm duyệt mới chạy. Tắt thì nó chỉ trả lời chứ không đề nghị.')}
       ${row('Dặn thêm', `<textarea class="we-eirlys-f-tone" rows="2" style="width:100%;" placeholder="Ví dụ: trả lời ngắn thôi">${h(st.tonePrompt || '')}</textarea>`)}
       <div class="we-eirlys-settings-actions">
+        <button class="we-btn we-btn-sm we-eirlys-copy">Chép hội thoại</button>
         <button class="we-btn we-btn-sm we-eirlys-clear">Xoá hội thoại</button>
         <button class="we-btn we-btn-sm we-eirlys-reset">Đặt lại cấu hình</button>
       </div>
+      <div class="we-hint" style="margin-top:8px;">Eirlys chỉ đọc trạng thái hai công cụ và trả lời. Nó <b>không suy diễn gì, không đụng chính văn, không chèn gì vào prompt gửi AI chính</b>. Phiên bản ${h(window.EIRLYS_SETTINGS?.VERSION || '?')}.</div>
     </div>`;
   }
 
@@ -7148,7 +7158,16 @@ window.WORLD_ENGINE_UI = (function() {
       box.onkeydown = event => {
         // Enter gửi, Shift+Enter xuống dòng — thói quen của mọi khung chat.
         if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); sendEirlysQuestion(box.value); }
+        // Escape đóng lớp phủ. Bảng chính cũng nghe Escape, nên phải chặn lại kẻo đóng luôn cả hai.
+        if (event.key === 'Escape') { event.stopPropagation(); toggleEirlys(false); }
       };
+      // Ô nhập tự giãn theo nội dung, tối đa bằng trần CSS. Gõ câu dài trong một dòng cao 34px thì
+      // không đọc lại được mình vừa viết gì.
+      box.oninput = () => {
+        box.style.height = 'auto';
+        box.style.height = Math.min(110, box.scrollHeight) + 'px';
+      };
+      if (!Boolean(eirlys()?.isRunning?.())) box.focus();
     }
 
     layer.querySelectorAll('.we-eirlys-ask').forEach(button => {
@@ -7189,6 +7208,17 @@ window.WORLD_ENGINE_UI = (function() {
     bindField('.we-eirlys-f-key', 'apiKey', el => el.value.trim());
     bindField('.we-eirlys-f-model', 'model', el => el.value.trim());
     bindField('.we-eirlys-f-tone', 'tonePrompt', el => el.value);
+
+    const copyBtn = layer.querySelector('.we-eirlys-copy');
+    if (copyBtn) copyBtn.onclick = async () => {
+      try {
+        const text = eirlys().exportHistory();
+        await navigator.clipboard.writeText(text);
+        showToast(`Đã chép ${text.length} ký tự`);
+      } catch (error) {
+        showToast('Chép thất bại: ' + (error?.message || error), true);
+      }
+    };
 
     const clearBtn = layer.querySelector('.we-eirlys-clear');
     if (clearBtn) clearBtn.onclick = () => {

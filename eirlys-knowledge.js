@@ -160,6 +160,41 @@ window.EIRLYS_KNOWLEDGE = (function() {
         + 'Nút xoay ở góc khung viết lại thủ công.'
     },
     {
+      id: 'khoa-nhan-cach',
+      topic: 'Nút "Đang làm gì?" và khoá nhân cách',
+      keywords: ['đang làm gì', 'xem tại chỗ', 'quan sát', 'peek', 'nội tâm', 'ngôi thứ nhất', 'nhân cách'],
+      text: 'Nút "Đang làm gì?" trên thẻ nhân vật sinh một đoạn tự sự ngôi thứ nhất. Nó CHỈ ĐỂ ĐỌC: không gửi vào chat, không đổi trạng thái, không tiến thời gian, không tốn lượt hoạt động ngầm.\n'
+        + 'Đoạn văn bị khoá theo ba thứ: trạng thái đã chốt (ghi trọng thương thì không nhảy nhót), nhận thức (chỉ nghĩ được về điều họ đã biết — prompt gửi kèm danh sách tri thức của chính họ, KHÔNG gửi tóm tắt thế giới), và năng lực biểu đạt (trẻ con, nông phu và học giả nghĩ bằng vốn từ khác nhau).\n'
+        + 'Prompt cũng dặn rằng nhạt nhẽo, chờ đợi, nghỉ ngơi đều là trạng thái hợp lệ — nhân vật không xoay quanh người chơi.'
+    },
+    {
+      id: 'ba-chuoi-tri-thuc',
+      topic: 'Ba đường tri thức tới tai nhân vật',
+      keywords: ['ba đường', 'chuỗi', 'làm sao biết', 'vì sao biết', 'via', 'lan truyền tri thức', 'chứng kiến từ xa'],
+      text: 'Chuyện công khai KHÔNG có nghĩa là mọi người tự động biết. Mỗi mục tri thức thu được phải đi qua một trong ba đường, và mô hình phải ghi rõ đường nào:\n'
+        + '1. Đường vật lý — có mặt tại đó hoặc thấy dấu vết tận mắt. Nguồn ghi "chứng kiến".\n'
+        + '2. Đường thông tin — có người kể, có thư từ, có cáo thị. Nguồn ghi "nghe đồn".\n'
+        + '3. Đường nhân quả — suy ra từ điều đã biết. Nguồn ghi "suy đoán".\n'
+        + 'Engine kiểm được đường vật lý: nhân vật đang trên đường mà khai "chứng kiến" thì bị hạ xuống "nghe đồn" và ghi vào Sổ Mâu Thuẫn. Hai đường kia chỉ prompt ràng buộc được, vì engine không biết ai vừa kể cho ai nghe.'
+    },
+    {
+      id: 'so-phu-vung',
+      topic: 'Sổ phủ vùng và vùng bị bỏ quên',
+      keywords: ['vùng', 'bỏ quên', 'đóng băng', 'nguội', 'phủ vùng', 'coverage', 'chỗ xa', 'không ai ngó'],
+      text: 'Engine chọn nhân vật cho hoạt động ngầm theo mức liên quan, mà "liên quan" gần như luôn nghĩa là ở gần người chơi. Hệ quả: chỗ nào người chơi không lai vãng thì đóng băng — mỗi lượt riêng lẻ đều chọn đúng, gộp lại mới thấy cả một vùng đã đứng im.\n'
+        + 'Sổ phủ vùng ghi lần cuối mỗi vùng (hai cấp đầu đường dẫn: quốc gia › vùng) được ngó tới. Nhân vật ở vùng nguội được cộng điểm khi chọn, cộng nhiều hơn theo số ngày truyện đã nguội. Vùng chưa từng có tên trong sổ được cộng cao nhất.\n'
+        + 'Tóm tắt trang chủ có dòng "Lâu chưa ngó" khi có vùng nguội quá hai ngày truyện.'
+    },
+    {
+      id: 'eirlys',
+      topic: 'Eirlys là ai và làm được gì',
+      keywords: ['eirlys', 'quản gia', 'trợ lý', 'bạn là ai', 'hỏi đáp', 'kỹ năng'],
+      text: 'Eirlys là người quản gia của extension, mở bằng nút biểu tượng trò chuyện ở góc bảng, dùng được từ cả hai mặt engine. Nó không suy diễn gì, không đụng chính văn, không chèn gì vào prompt gửi AI chính.\n'
+        + 'Kỹ năng ĐỌC chạy ngay: tra hồ sơ nhân vật, liệt kê nhân vật, tuyến hệ quả, sổ mâu thuẫn, tin đồn và dấu vết, ràng buộc đang gửi cho AI, cấu hình, trạng thái Công Cụ Thế Giới, vùng nguội, bảng điểm chọn, tóm tắt, chẩn đoán.\n'
+        + 'Kỹ năng SỬA thì Eirlys KHÔNG bao giờ tự thi hành — nó chỉ đề nghị, người chơi bấm duyệt mới chạy. Đổi cấu hình, ghim nhân vật, đổi bậc, cho tuyến nguội, xoá sổ mâu thuẫn, viết lại tóm tắt.\n'
+        + 'Eirlys mượn cấu hình API của engine khác, không cần khai riêng. Nó hỏng thì hai engine không bị ảnh hưởng.'
+    },
+    {
       id: 'the-gioi-suy-dien',
       topic: 'Công Cụ Thế Giới suy diễn gì',
       keywords: ['thế giới', 'world engine', 'sự kiện', 'phe phái', 'kinh tế', 'dư luận', 'đại thế', 'suy diễn'],

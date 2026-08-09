@@ -270,7 +270,8 @@ function check(label, condition) {
         for (const cls of attr.match(/we-eirlys-[a-z-]+/g) || []) used.add(cls);
       }
       const hooks = new Set(['we-eirlys-ask', 'we-eirlys-yes', 'we-eirlys-no', 'we-eirlys-clear',
-        'we-eirlys-reset', 'we-eirlys-note-drop', 'we-eirlys-close', 'we-eirlys-settings-btn']);
+        'we-eirlys-reset', 'we-eirlys-copy', 'we-eirlys-note-drop', 'we-eirlys-close',
+        'we-eirlys-settings-btn']);
       const missing = [...used].filter(c =>
         !hooks.has(c) && !c.startsWith('we-eirlys-f-') && !css.includes('.' + c));
       if (missing.length) console.error('    thieu CSS: ' + missing.join(', '));

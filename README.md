@@ -120,6 +120,24 @@ Việc người chơi làm phải có dư âm, nhưng dư âm đẻ vô tội v�
 
 Bạn có quyền phủ quyết: mỗi tuyến có nút *Cho nguội* và *Bỏ hẳn*.
 
+#### Ba đường tri thức
+
+Chuyện công khai **không** có nghĩa là mọi người tự động biết. Mỗi mục tri thức nhân vật thu được phải đi qua một trong ba đường, và mô hình phải ghi rõ đường nào:
+
+| Đường | Nghĩa là | Nguồn ghi |
+|---|---|---|
+| Vật lý | Có mặt tại đó, thấy tận mắt | chứng kiến |
+| Thông tin | Có người kể, thư từ, cáo thị | nghe đồn |
+| Nhân quả | Suy ra từ điều đã biết | suy đoán |
+
+Engine kiểm được đường vật lý: nhân vật đang trên đường mà khai *chứng kiến* thì bị hạ xuống *nghe đồn* và ghi vào Sổ Mâu Thuẫn. Hai đường kia chỉ prompt ràng buộc được — engine không có cách nào biết ai vừa kể cho ai nghe.
+
+#### Sổ phủ vùng
+
+Engine chọn nhân vật theo mức liên quan, mà "liên quan" gần như luôn nghĩa là **ở gần người chơi**. Hệ quả: chỗ nào người chơi không lai vãng thì đóng băng — mỗi lượt riêng lẻ đều chọn đúng, gộp lại mới thấy cả một vùng đã đứng im hàng trăm lượt.
+
+Sổ ghi lần cuối mỗi vùng được ngó tới. Nhân vật ở vùng nguội được cộng điểm, vùng chưa từng có tên trong sổ cộng cao nhất. Tóm tắt trang chủ có dòng *"Lâu chưa ngó"* khi vùng nào nguội quá hai ngày truyện.
+
 #### Ba tầng độ lộ
 
 Chuyện xảy ra lúc người chơi vắng mặt không chỉ có hai kết cục *thành lời đồn* hoặc *biến mất hẳn* — nếu vậy thì "không có gì xảy ra" lúc nào cũng nghĩa là thế giới đứng im.
@@ -143,7 +161,7 @@ Engine không tự hiểu địa lý. Vị trí lưu dưới dạng đường d�
 - **Sổ mâu thuẫn** — ghi lại chỗ chính văn nói khác với hồ sơ đang lưu: nhân dạng đổi, nhân vật nhảy vị trí không qua đường đi, người chết trở lại, đồng hồ bị kéo lùi. Engine **vẫn nghe theo chính văn**, sổ không chặn gì cả — nó chỉ khiến việc trôi hiện ra để bạn còn thấy mà sửa tay
 - **Sửa hồ sơ tay** — chữa mọi trục khi mô hình chấm sai, thêm nhân vật bị bỏ sót, xoá người bị nhận nhầm
 - **Điền lại hàng loạt** — quét từ đầu cuộc trò chuyện để dựng hồ sơ cho phần quá khứ, dùng khi mới cài giữa chừng
-- **Xem tại chỗ** — nút *"Đang làm gì?"* sinh đoạn tự sự ngôi thứ nhất, không gửi vào chat, không đổi trạng thái, không tiến thời gian
+- **Xem tại chỗ** — nút *"Đang làm gì?"* sinh đoạn tự sự ngôi thứ nhất, không gửi vào chat, không đổi trạng thái, không tiến thời gian. Đoạn văn bị **khoá nhân cách**: bám trạng thái đã chốt, chỉ nghĩ được về điều nhân vật đã biết, và viết đúng năng lực biểu đạt của họ (trẻ con và học giả nghĩ bằng vốn từ khác nhau)
 - **Bản lưu theo cuộc trò chuyện** — tạo, khôi phục, xuất, nhập
 - **Đối soát và chữa dữ liệu** — lùi hồ sơ về khớp số tầng thật, gỡ liên kết hỏng
 - **Tự kiểm tra việc chèn** — xem chính xác ràng buộc có thực sự vào prompt gửi cho mô hình hay không

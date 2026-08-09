@@ -139,6 +139,43 @@ window.EIRLYS_SKILLS = (function() {
       }
     },
     {
+      id: 'xem_vung_nguoi',
+      risk: 'đọc',
+      label: 'Xem vùng nào lâu chưa được ngó tới',
+      params: '{}',
+      run: () => {
+        const state = requireNpc();
+        const now = npcData().clockMinutes(state);
+        const rows = npcData().stalestRegions(state, now, 8).map(item =>
+          `${item.region} — nguội ${Math.floor(item.age / npcData().MINUTES_PER_DAY)} ngày truyện`);
+        return rows.length ? rows.join('\n') : 'Sổ phủ vùng còn trống, chưa đủ dữ liệu để nói vùng nào bị bỏ quên.';
+      }
+    },
+    {
+      id: 'xem_bang_diem_chon',
+      risk: 'đọc',
+      label: 'Xem engine chấm điểm chọn ai cho hoạt động ngầm và vì sao',
+      params: '{}',
+      run: () => {
+        const scored = window.NPC_ENGINE?.getLastSelection?.() || [];
+        if (!scored.length) return 'Chưa có lượt chọn nào để xem.';
+        return scored.map(item =>
+          `${clean(item.npc?.name)} — ${item.score} điểm (${asArray(item.reasons).join(', ') || 'không có lý do nổi bật'})`).join('\n');
+      }
+    },
+    {
+      id: 'xem_tom_tat',
+      risk: 'đọc',
+      label: 'Xem tóm tắt tình hình nhân vật',
+      params: '{}',
+      run: () => {
+        const state = requireNpc();
+        const digest = window.NPC_ENGINE?.getDigest?.(state);
+        if (!digest?.text) return 'Chưa có tóm tắt nào.';
+        return `${digest.prose ? '[mô hình viết]' : '[dựng bằng mã]'}\n${digest.text}`;
+      }
+    },
+    {
       id: 'xem_khoi_chen',
       risk: 'đọc',
       label: 'Xem ràng buộc đang gửi cho AI chính',

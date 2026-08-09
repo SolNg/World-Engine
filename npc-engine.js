@@ -376,9 +376,30 @@ window.NPC_ENGINE = (function() {
         const fact = clean(item?.fact);
         if (!fact) continue;
         if (npc.knowledge.some(known => normalized(known.fact) === normalized(fact))) continue;
+
+        let source = clean(item.source) || 'suy đoán';
+        const via = clean(item.via);
+
+        // Chuỗi vật lý là đường DUY NHẤT kiểm được bằng mã: "chứng kiến" nghĩa là có mặt tại đó.
+        // Nhân vật đang trên đường, hay đang ở tận nơi khác, mà khai chứng kiến thì hạ xuống nghe
+        // đồn rồi ghi sổ. Hai đường còn lại thì chỉ prompt ràng buộc được, vì engine không có cách
+        // nào biết ai vừa kể cho ai nghe.
+        if (normalized(source) === 'chứng kiến' && npc.location?.movingTo) {
+          source = 'nghe đồn';
+          result.conflicts = asArray(result.conflicts);
+          data().recordConflict(state, {
+            kind: data().CONFLICT_KINDS.WITNESS,
+            npcId: npc.id, npcName: npc.name,
+            field: 'tri thức', from: 'chứng kiến', to: 'nghe đồn',
+            note: `đang trên đường tới ${describePath(npc.location.movingTo)}, không thể tận mắt thấy: ${fact}`,
+            layer: currentLayer, atMinutes: data().clockMinutes(state)
+          });
+        }
+
         npc.knowledge.push({
           fact,
-          source: clean(item.source) || 'suy đoán',
+          source,
+          via,
           certainty: clean(item.certainty) || 'mơ hồ',
           layer: currentLayer,
           factId: null
@@ -492,6 +513,13 @@ window.NPC_ENGINE = (function() {
     line('Đang treo', live.length
       ? `${live.length} tuyến hệ quả từ việc người chơi đã làm`
       : '');
+
+    // Vùng bị bỏ quên: mỗi lượt riêng lẻ chọn đúng, gộp lại mới thấy cả một vùng đã đứng im.
+    // Nói ra ở đây là cách duy nhất người chơi nhận ra mà không phải tự đếm.
+    const stale = data().stalestRegions(state, data().clockMinutes(state), 2)
+      .filter(item => item.age >= data().MINUTES_PER_DAY * 2)
+      .map(item => `${item.region} (${Math.floor(item.age / data().MINUTES_PER_DAY)} ngày)`);
+    line('Lâu chưa ngó', stale.join('; '));
 
     const fresh = asArray(state.rumorQueue).filter(item => !item.acknowledged).length;
     const traces = asArray(state.traceQueue).filter(item => !item.acknowledged).length;
@@ -1026,11 +1054,24 @@ window.NPC_ENGINE = (function() {
           aggressiveness: st.offscreenAggressiveness,
           maxActivities: st.offscreenMaxPerRound,
           storyDay: time.day,
-          // Gửi kèm tuyến đang treo để mô hình biết cái gì đã có rồi, khỏi đẻ trùng.
+          // Chỉ mục những gì đã có, để mô hình khỏi sinh lại cùng một chuyện dưới cách nói khác.
           threads: asArray(state.threads).filter(item => item.stage !== 'đã nguội'),
+          rumors: asArray(state.rumorQueue),
+          traces: asArray(state.traceQueue),
           dialogue
         }), st);
         offscreen = applyOffscreen(state, activities, layer);
+      }
+
+      // Đóng dấu sổ phủ vùng: nơi nào vừa có nhân vật hoạt động, và cả nơi người chơi đang đứng,
+      // thì coi như đã được ngó tới. Làm SAU hoạt động ngầm để bắt được cả vị trí vừa đổi.
+      {
+        const now = data().clockMinutes(state);
+        data().touchCoverage(state, state.scene?.location, now);
+        for (const id of asArray(offscreen.acted)) {
+          const npc = state.npcs.find(item => item.id === id);
+          if (npc) data().touchCoverage(state, npc.location?.path, now);
+        }
       }
 
       // --- Pha 3: viết tóm tắt. Chạy CUỐI CÙNG và cách ly hoàn toàn: nó chỉ để người chơi đọc,
@@ -1382,6 +1423,19 @@ window.NPC_ENGINE = (function() {
     const idleBonus = Math.min(25, idle * 5);
     if (idleBonus > 0) { score += idleBonus; reasons.push(`lâu chưa có diễn biến (${idle === 99 ? 'chưa lần nào' : idle + ' lượt'})`); }
 
+    // Vùng lâu chưa ai ngó tới. Không có vế này thì "ở gần người chơi" cộng 30 điểm mỗi lượt sẽ
+    // vĩnh viễn thắng, và chỗ nào người chơi không lai vãng thì đóng băng hàng trăm lượt — mỗi
+    // lượt riêng lẻ đều chọn đúng, gộp lại mới thấy cả một vùng đã chết.
+    const regionAge = data().coverageAge(context.state, npc.location?.path, context.nowMinutes);
+    if (regionAge === null) {
+      // Vùng chưa từng có tên trong sổ: đáng ngó nhất, vì nó chưa bao giờ được đẩy lần nào.
+      score += 35; reasons.push('vùng chưa từng được ngó tới');
+    } else if (regionAge >= data().MINUTES_PER_DAY) {
+      const days = Math.floor(regionAge / data().MINUTES_PER_DAY);
+      score += Math.min(45, 10 + days * 8);
+      reasons.push(`vùng nguội ${days} ngày truyện`);
+    }
+
     return { score, reasons };
   }
 
@@ -1400,7 +1454,10 @@ window.NPC_ENGINE = (function() {
     const context = {
       mentioned,
       sceneLocation: asArray(state.scene?.location),
-      round: Math.max(0, parseInt(state.round) || 0)
+      round: Math.max(0, parseInt(state.round) || 0),
+      // Sổ phủ vùng cần cả trạng thái lẫn mốc đồng hồ hiện tại để tính vùng nào đã nguội.
+      state,
+      nowMinutes: data().clockMinutes(state)
     };
 
     const scored = absent

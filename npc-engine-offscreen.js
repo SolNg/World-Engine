@@ -77,8 +77,16 @@ Việc người chơi đã làm phải có dư âm. "threads" là những chuy�
 - Viết một câu, cụ thể, nêu rõ ai sẽ mang chuyện đó tới. "Nhà họ Lý sẽ đòi lại thanh kiếm" chứ không phải "sẽ có rắc rối".
 - Thà bỏ sót còn hơn đẻ bừa: danh sách phình ra thì mỗi tuyến đều thành việc vặt, và ngân sách prompt bị chiếm chỗ.
 
-【TRI THỨC THU ĐƯỢC】
-Nhân vật làm gì đó có thể khiến họ biết thêm điều mới. Ghi vào "knowledgeGained" kèm nguồn: "chứng kiến", "nghe đồn", hoặc "suy đoán".
+【TRI THỨC THU ĐƯỢC — PHẢI CÓ ĐƯỜNG ĐI】
+Nhân vật làm gì đó có thể khiến họ biết thêm điều mới. Nhưng tri thức không tự bay tới: chuyện công khai KHÔNG có nghĩa là mọi người tự động biết.
+
+Mỗi mục trong "knowledgeGained" phải đi qua ÍT NHẤT MỘT trong ba đường, và ghi rõ đường nào vào "via":
+
+1. Đường vật lý — họ có mặt tại đó, hoặc thấy dấu vết tận mắt. Chỉ dùng "chứng kiến" khi hồ sơ cho thấy họ THẬT SỰ ở đúng nơi đó vào đúng lúc đó.
+2. Đường thông tin — có người kể, có thư từ, có cáo thị, có tin đồn tới tai. Phải nêu được ai kể hoặc kênh nào. Nguồn ghi "nghe đồn".
+3. Đường nhân quả — họ suy ra được từ điều họ đã biết. Phải nêu suy ra từ đâu. Nguồn ghi "suy đoán".
+
+Không chỉ ra được đường nào thì ĐỪNG ghi mục đó. Nhân vật ở cách xa nửa bản đồ mà bỗng biết chuyện vừa xảy ra là lỗi nặng nhất của loại hệ thống này — nó phá hỏng đúng thứ mà engine sinh ra để giữ.
 
 【ĐỊNH DẠNG XUẤT KẾT QUẢ】
 Chỉ xuất một khối JSON hợp lệ, không kèm giải thích, không kèm dấu bao mã.
@@ -104,7 +112,7 @@ Chỉ xuất một khối JSON hợp lệ, không kèm giải thích, không kè
         "duration": { "days": 0, "hours": 0, "minutes": 0 },
         "condition": "chỉ điền khi mode là conditional"
       },
-      "knowledgeGained": [{ "fact": "điều mới biết", "source": "chứng kiến / nghe đồn / suy đoán", "certainty": "chắc chắn / ngờ vực / mơ hồ" }]
+      "knowledgeGained": [{ "fact": "điều mới biết", "source": "chứng kiến / nghe đồn / suy đoán", "via": "đường nào đưa tin này tới họ", "certainty": "chắc chắn / ngờ vực / mơ hồ" }]
     }
   ],
   "threads": [
@@ -238,11 +246,23 @@ Không nhân vật nào có hành động đáng kể thì trả "activities": [
       sections.push(`【HỘI THOẠI LƯỢT NÀY】\n${clean(opts.dialogue)}`);
     }
 
-    // Tuyến đã treo sẵn: nêu ra để mô hình khỏi đẻ trùng, và để nó biết cái nào có thể chín tới.
+    // Chỉ mục những gì đã có sẵn. Không cần nội dung đầy đủ — chỉ cần mô hình NHẬN RA là chuyện đó
+    // đã tồn tại rồi, để khỏi sinh lại cùng một tin đồn dưới cách diễn đạt khác. Danh sách trùng lặp
+    // là kiểu phình vô hình: mỗi mục nhìn riêng thì hợp lý, gộp lại mới thấy nói đi nói lại một việc.
+    const index = [];
     const threads = asArray(opts.threads).map(item => clean(item?.text)).filter(Boolean);
-    if (threads.length) {
-      sections.push(`【TUYẾN HỆ QUẢ ĐÃ TREO SẴN】\n${threads.map(text => '· ' + text).join('\n')}`
-        + '\n\nĐừng nêu lại những tuyến này trong "threads". Chỉ thêm tuyến MỚI, và chỉ khi thật sự có.');
+    if (threads.length) index.push(`Tuyến hệ quả đang treo:\n${threads.map(text => '· ' + text).join('\n')}`);
+
+    const rumors = asArray(opts.rumors).map(item => clean(item?.text)).filter(Boolean).slice(-8);
+    if (rumors.length) index.push(`Tin đồn đã có:\n${rumors.map(text => '· ' + text).join('\n')}`);
+
+    const traces = asArray(opts.traces).map(item => clean(item?.text)).filter(Boolean).slice(-8);
+    if (traces.length) index.push(`Dấu vết đã để lại:\n${traces.map(text => '· ' + text).join('\n')}`);
+
+    if (index.length) {
+      sections.push(`【NHỮNG GÌ ĐÃ CÓ SẴN】\n${index.join('\n\n')}\n\n`
+        + 'Đừng sinh lại những thứ trên dưới cách nói khác. Chỉ thêm cái MỚI, và chỉ khi thật sự có. '
+        + 'Diễn biến tiếp theo của một chuyện đã có thì viết vào "action" của nhân vật, đừng mở tuyến mới.');
     }
 
     const routes = describeTravelCache(opts.travelCache, opts.travelCacheLimit);
@@ -291,6 +311,18 @@ Không nhân vật nào có hành động đáng kể thì trả "activities": [
 - Ngôi thứ nhất, giọng nội tâm. 2-4 câu, không dài dòng.
 - Đây là đoạn chỉ người chơi đọc ở hậu trường, không phải nội dung sẽ đưa vào truyện. Đừng viết như một cảnh truyện có đối thoại.
 
+【KHOÁ NHÂN CÁCH】
+Đoạn này viết bằng giọng của NHÂN VẬT, không phải giọng của bạn. Ba thứ phải khớp hồ sơ:
+
+1. Trạng thái đã chốt. Hồ sơ ghi họ trọng thương thì họ không nhảy nhót; ghi họ đang đi đường thì họ chưa tới nơi. Không được đổi vì nghe sẽ hay hơn.
+2. Nhận thức. Họ CHỈ nghĩ được về điều họ đã biết. Chuyện xảy ra sau lưng họ, hay chuyện chỉ người chơi biết, thì không được lọt vào dòng suy nghĩ này dù bạn có biết.
+3. Năng lực biểu đạt. Một đứa trẻ, một nông phu và một học giả nghĩ bằng vốn từ khác nhau, mạch khác nhau, mối bận tâm khác nhau. Bám vào độ tuổi, thân phận xã hội và chủng tộc trong hồ sơ. Đừng cho ai cũng nội tâm sâu sắc như nhau.
+
+【KHÔNG PHẢI LÚC NÀO CŨNG CÓ CHUYỆN】
+Nhân vật không xoay quanh người chơi. Nhạt nhẽo, lặp lại, chờ đợi, nghỉ ngơi, làm việc vặt — đều là trạng thái hợp lệ và thường gặp hơn nhiều so với kịch tính.
+
+Hồ sơ không cho thấy có gì đang xảy ra thì cứ viết một đoạn bình thường. Đừng bịa thêm sóng gió, đừng cho họ đúng lúc này nghĩ tới người chơi, đừng gài điềm báo.
+
 Chỉ xuất phần văn xuôi, không JSON, không tiêu đề, không giải thích.`;
 
   function buildPeekPrompt(options) {
@@ -322,7 +354,18 @@ Chỉ xuất phần văn xuôi, không JSON, không tiêu đề, không giải t
 
     const sections = [`【HỒ SƠ NHÂN VẬT】\n${lines.join('\n')}`];
     if (clean(opts.clockLabel)) sections.push(`【THỜI ĐIỂM】\n${clean(opts.clockLabel)}`);
-    if (clean(opts.worldDigest)) sections.push(`【TÌNH HÌNH THẾ GIỚI】\n${clean(opts.worldDigest)}`);
+
+    // Tri thức của CHÍNH nhân vật, và chỉ của họ. Trước đây chỗ này gửi tóm tắt thế giới — tức là
+    // đưa cho mô hình đúng những chuyện nhân vật chưa chắc biết, rồi bảo nó viết dòng suy nghĩ của
+    // người đó. Rò kiểu này không báo lỗi: đoạn văn đọc vẫn xuôi, chỉ có điều nhân vật bỗng bận tâm
+    // về chuyện chưa ai kể cho họ nghe.
+    const known = asArray(npc.knowledge).slice(-8)
+      .map(item => `${clean(item.fact)} (${clean(item.source) || 'chứng kiến'})`).filter(Boolean);
+    sections.push(known.length
+      ? `【NHÂN VẬT NÀY BIẾT NHỮNG GÌ】\n${known.map(text => '· ' + text).join('\n')}\n\n`
+        + 'Dòng suy nghĩ chỉ được xoay quanh những điều trên và những gì trước mắt họ. Ngoài danh sách này thì họ chưa biết.'
+      : '【NHÂN VẬT NÀY BIẾT NHỮNG GÌ】\nHồ sơ chưa ghi nhận họ biết chuyện gì đặc biệt. Cứ để họ nghĩ về việc trước mắt.');
+
     sections.push('Hãy viết đoạn quan sát theo đúng quy tắc trên.');
 
     return PEEK_PROMPT + '\n\n' + sections.join('\n\n');

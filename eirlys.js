@@ -268,6 +268,20 @@ Chỉ xuất một khối JSON hợp lệ, không kèm giải thích, không kè
     setMood('ngồi yên');
   }
 
+  // Xuất hội thoại ra văn bản thuần để dán vào báo lỗi hoặc lưu lại. Không kèm ảnh chụp trạng thái
+  // và không kèm prompt — hai thứ đó chứa nguyên văn truyện.
+  function exportHistory() {
+    const rows = data().loadHistory().map(turn => {
+      let stamp = '';
+      try { stamp = new Date(turn.at).toLocaleString(); } catch (error) { stamp = ''; }
+      return `[${stamp}] ${turn.role === 'eirlys' ? 'Eirlys' : 'Người chơi'}: ${turn.text}`;
+    });
+    const notes = data().loadNotes().map(note => '· ' + note.text);
+    const parts = [`Hội thoại với Eirlys — ${rows.length} lượt`, '', ...rows];
+    if (notes.length) parts.push('', 'Mẩu ghi chú:', ...notes);
+    return parts.join('\n');
+  }
+
   function init() {
     setMood('ngồi yên');
   }
@@ -282,6 +296,7 @@ Chỉ xuất một khối JSON hợp lệ, không kèm giải thích, không kè
     reset,
     buildSnapshot,
     buildPrompt,
+    exportHistory,
     getPending,
     getMood,
     isRunning,

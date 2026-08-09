@@ -382,6 +382,152 @@ const baseSettings = () => config.getSettings(true);
   check('cắt ở ranh giới từ, không đứt giữa chữ', !/\s…/.test(shortened));
 }
 
+// ===== Ba đường tri thức: chuỗi vật lý kiểm được bằng mã =====
+// Chuyện công khai KHÔNG có nghĩa là mọi người tự động biết. Nhân vật ở cách xa nửa bản đồ mà bỗng
+// biết chuyện vừa xảy ra là lỗi nặng nhất của loại hệ thống này — nó phá đúng thứ engine sinh ra để giữ.
+{
+  const state = data.defaultState();
+  const traveller = data.upsertNpc(state, { name: 'Lý Mộ Bạch', tier: 'core', significance: 85 });
+  traveller.location.path = ['Đại Chu', 'Giang Nam', 'Dương Châu'];
+  traveller.location.movingTo = ['Đại Chu', 'Quan Trung', 'Trường An'];
+
+  engine.applyOffscreen(state, {
+    activities: [{
+      name: 'Lý Mộ Bạch',
+      action: 'Đi đường',
+      knowledgeGained: [{ fact: 'Kho lương Trường An bị đốt', source: 'chứng kiến', via: 'có mặt tại đó' }]
+    }]
+  }, 60);
+
+  const after = data.findNpc(state, 'Lý Mộ Bạch');
+  const learned = after.knowledge.find(item => item.fact.includes('Kho lương'));
+  check('vẫn nhận tri thức, không vứt bỏ', Boolean(learned));
+  check('đang đi đường mà khai chứng kiến thì bị hạ xuống nghe đồn', learned.source === 'nghe đồn');
+  check('ghi lại đường đi mô hình khai', learned.via === 'có mặt tại đó');
+  check('việc hạ nguồn được ghi vào sổ mâu thuẫn',
+    state.conflicts.some(item => item.kind === data.CONFLICT_KINDS.WITNESS));
+
+  // Đứng yên một chỗ thì "chứng kiến" là hợp lệ, không được đụng vào.
+  const settled = data.defaultState();
+  const resident = data.upsertNpc(settled, { name: 'Tô Tiểu Muội', tier: 'core' });
+  resident.location.path = ['Đại Chu', 'Giang Nam', 'Dương Châu'];
+  engine.applyOffscreen(settled, {
+    activities: [{ name: 'Tô Tiểu Muội', action: 'Ngồi quán trà',
+      knowledgeGained: [{ fact: 'Có kẻ lạ vào thành', source: 'chứng kiến', via: 'ngồi ngay cửa quán' }] }]
+  }, 61);
+  check('đứng yên thì chứng kiến vẫn là chứng kiến',
+    data.findNpc(settled, 'Tô Tiểu Muội').knowledge[0].source === 'chứng kiến');
+  check('đứng yên thì không ghi sổ mâu thuẫn', settled.conflicts.length === 0);
+}
+
+// ===== Sổ phủ vùng: chống nơi người chơi không lai vãng bị đóng băng =====
+{
+  const state = data.defaultState();
+  check('khoá vùng lấy hai cấp đầu',
+    data.coverageKey(['Đại Chu', 'Giang Nam', 'Dương Châu', 'Quán Trà']) === 'Đại Chu › Giang Nam');
+  check('đường dẫn rỗng thì không có khoá', data.coverageKey([]) === '');
+
+  data.touchCoverage(state, ['Đại Chu', 'Giang Nam', 'Dương Châu'], 1000);
+  check('ghi được vào sổ', state.coverage['Đại Chu › Giang Nam'] === 1000);
+  check('tính được tuổi vùng',
+    data.coverageAge(state, ['Đại Chu', 'Giang Nam'], 5320) === 4320);
+  // Chưa có trong sổ phải trả null, đừng ngầm hiểu thành 0 — hai chuyện đó khác hẳn nhau.
+  check('vùng chưa có trong sổ trả null',
+    data.coverageAge(state, ['Bắc Nguyên', 'Thảo Nguyên'], 5320) === null);
+
+  data.touchCoverage(state, ['Bắc Nguyên', 'Thảo Nguyên'], 5000);
+  const stale = data.stalestRegions(state, 6000, 5);
+  check('xếp vùng nguội nhất lên đầu', stale[0].region === 'Đại Chu › Giang Nam');
+  check('tính đúng độ nguội', stale[0].age === 5000 && stale[1].age === 1000);
+
+  data.saveState(state);
+  check('sổ phủ vùng sống sót qua lưu/đọc',
+    data.loadState().coverage['Đại Chu › Giang Nam'] === 1000);
+}
+
+// ===== Vùng nguội phải thắng được "ở gần người chơi" =====
+// Không có vế này thì cộng 30 điểm mỗi lượt cho người ở gần sẽ vĩnh viễn thắng, và chỗ nào người
+// chơi không lai vãng thì đứng im hàng trăm lượt — mỗi lượt riêng lẻ đều chọn đúng.
+{
+  const state = data.defaultState();
+  state.scene.location = ['Đại Chu', 'Giang Nam', 'Dương Châu'];
+  state.clock = { minutes: data.MINUTES_PER_DAY * 20 };
+
+  const near = data.upsertNpc(state, { name: 'Người Ở Gần', tier: 'core', significance: 80 });
+  near.location.path = ['Đại Chu', 'Giang Nam', 'Dương Châu'];
+  near.offscreenLog.push({ layer: 1, round: 0, action: 'x' });
+
+  const far = data.upsertNpc(state, { name: 'Người Ở Xa', tier: 'core', significance: 80 });
+  far.location.path = ['Bắc Nguyên', 'Thảo Nguyên', 'Lều Trại'];
+  far.offscreenLog.push({ layer: 1, round: 0, action: 'x' });
+
+  // Vùng của người ở gần vừa được ngó; vùng của người ở xa nguội mười ngày.
+  data.touchCoverage(state, near.location.path, data.MINUTES_PER_DAY * 20);
+  data.touchCoverage(state, far.location.path, data.MINUTES_PER_DAY * 10);
+  state.round = 1;
+
+  const picked = engine.selectOffscreenNpcs(state, [near, far], { limit: 1 });
+  check('vùng nguội mười ngày thắng được lợi thế ở gần',
+    picked.chosen.length === 1 && picked.chosen[0].name === 'Người Ở Xa');
+  check('bảng điểm ghi rõ lý do vùng nguội',
+    picked.scored.some(item => item.reasons.some(reason => reason.includes('vùng nguội'))));
+
+  // Vùng chưa từng có tên trong sổ là đáng ngó nhất.
+  const fresh = data.defaultState();
+  fresh.scene.location = ['Đại Chu', 'Giang Nam'];
+  const unknown = data.upsertNpc(fresh, { name: 'Người Vùng Lạ', tier: 'core', significance: 50 });
+  unknown.location.path = ['Tây Vực', 'Sa Mạc'];
+  const scoredFresh = engine.selectOffscreenNpcs(fresh, [unknown], { limit: 1 });
+  check('vùng chưa từng ngó tới được cộng điểm',
+    scoredFresh.scored[0].reasons.some(reason => reason.includes('chưa từng được ngó')));
+}
+
+// ===== Chỉ mục chống đẻ trùng =====
+{
+  const state = data.defaultState();
+  const npc = data.upsertNpc(state, { name: 'Lý Mộ Bạch', tier: 'core' });
+  npc.location.path = ['Đại Chu', 'Dương Châu'];
+  state.rumorQueue.push({ text: 'Nghe nói kho lương bị đốt', layer: 1, acknowledged: false });
+  state.traceQueue.push({ text: 'Vết cháy trên tường kho', layer: 1, at: ['Đại Chu', 'Dương Châu'], acknowledged: false });
+  data.addThread(state, { text: 'Quan phủ sẽ truy xét', cause: 'người chơi đốt kho' }, 4);
+
+  const prompt = global.NPC_ENGINE_OFFSCREEN.buildPrompt({
+    absentNpcs: [npc],
+    threads: state.threads,
+    rumors: state.rumorQueue,
+    traces: state.traceQueue,
+    aggressiveness: 0.5
+  });
+  check('chỉ mục nêu tin đồn đã có', prompt.includes('Nghe nói kho lương bị đốt'));
+  check('chỉ mục nêu dấu vết đã có', prompt.includes('Vết cháy trên tường kho'));
+  check('chỉ mục nêu tuyến đã treo', prompt.includes('Quan phủ sẽ truy xét'));
+  check('dặn đừng sinh lại dưới cách nói khác', prompt.includes('dưới cách nói khác'));
+}
+
+// ===== Khoá nhân cách và chống rò nhận thức ở nút xem tại chỗ =====
+{
+  const npc = data.newNpc({
+    name: 'Lý Mộ Bạch', tier: 'core',
+    identity: { gender: 'nam', ageStage: 'trung niên', socialRole: 'lãng khách' },
+    location: { path: ['Đại Chu', 'Dương Châu'] },
+    knowledge: [{ fact: 'Quan đạo bị phong toả', source: 'chứng kiến' }]
+  });
+
+  const prompt = global.NPC_ENGINE_OFFSCREEN.buildPeekPrompt({
+    npc, nowMinutes: 600, clockLabel: 'Ngày 1, 10:00',
+    worldDigest: 'Kinh đô giới nghiêm sau vụ ám sát Thái tử'
+  });
+
+  check('có khoá nhân cách', prompt.includes('KHOÁ NHÂN CÁCH'));
+  check('khoá cả năng lực biểu đạt', prompt.includes('Năng lực biểu đạt'));
+  check('cho phép nhạt nhẽo', prompt.includes('Nhạt nhẽo'));
+  check('gửi kèm tri thức của chính nhân vật', prompt.includes('Quan đạo bị phong toả'));
+  // Điểm mấu chốt: tóm tắt thế giới KHÔNG được lọt vào, vì đó là chuyện nhân vật chưa chắc biết.
+  // Rò kiểu này không báo lỗi — đoạn văn đọc vẫn xuôi, chỉ có điều nhân vật bận tâm về chuyện
+  // chưa ai kể cho họ nghe.
+  check('KHÔNG rò tóm tắt thế giới vào dòng suy nghĩ', !prompt.includes('ám sát Thái tử'));
+}
+
 // ===== Sổ mâu thuẫn: ghi lại chỗ chính văn chọi với hồ sơ =====
 // Engine VẪN nghe theo chính văn — sổ không chặn gì cả. Nó chỉ khiến việc trôi hiện ra.
 {

@@ -152,6 +152,47 @@ window.NPC_ENGINE_DATA = (function() {
     return cooled;
   }
 
+  // ========== Sổ cái phủ vùng ==========
+  // Engine chọn nhân vật theo mức liên quan, mà "liên quan" gần như luôn nghĩa là ở gần người chơi.
+  // Hệ quả: chỗ nào người chơi không lai vãng thì đóng băng vĩnh viễn — cả một vùng đứng im hàng
+  // trăm lượt mà không ai nhận ra, vì mỗi lượt riêng lẻ đều chọn đúng.
+  //
+  // Sổ này ghi lần cuối mỗi vùng được ngó tới, để việc chọn còn xoay tua sang nơi lâu chưa chăm.
+  // Khoá vùng lấy hai cấp đầu của đường dẫn: quốc gia › vùng. Chi tiết hơn thì mỗi quán trọ thành
+  // một vùng riêng, chẳng còn ý nghĩa gì.
+  function coverageKey(path) {
+    const parts = asArray(path).map(clean).filter(Boolean).slice(0, 2);
+    return parts.length ? parts.join(' › ') : '';
+  }
+
+  function touchCoverage(state, path, minutes) {
+    const region = coverageKey(path);
+    if (!state || !region) return '';
+    if (!state.coverage || typeof state.coverage !== 'object') state.coverage = {};
+    state.coverage[region] = Math.max(0, parseInt(minutes) || 0);
+    return region;
+  }
+
+  // Bao lâu rồi vùng này chưa được ngó tới, tính bằng phút truyện. Chưa có trong sổ thì coi như
+  // chưa bao giờ — trả về null để nơi gọi tự quyết, đừng ngầm hiểu thành 0.
+  function coverageAge(state, path, nowMinutes) {
+    const region = coverageKey(path);
+    if (!region) return null;
+    const last = state?.coverage?.[region];
+    if (!Number.isFinite(Number(last))) return null;
+    return Math.max(0, (parseInt(nowMinutes) || 0) - Number(last));
+  }
+
+  // Các vùng lâu chưa được ngó nhất, xếp từ nguội nhất. Dùng để báo cho người chơi biết engine
+  // đang bỏ quên chỗ nào.
+  function stalestRegions(state, nowMinutes, limit) {
+    const now = Math.max(0, parseInt(nowMinutes) || 0);
+    const entries = Object.entries(state?.coverage || {})
+      .map(([region, last]) => ({ region, age: Math.max(0, now - (parseInt(last) || 0)) }))
+      .sort((a, b) => b.age - a.age);
+    return entries.slice(0, Math.max(0, parseInt(limit) || 3));
+  }
+
   function defaultState() {
     return {
       version: VERSION,
@@ -168,6 +209,8 @@ window.NPC_ENGINE_DATA = (function() {
       threads: [],
       // Tóm tắt do mô hình viết. Rỗng thì giao diện tự quay về bản dựng bằng mã — không bao giờ để trống.
       digest: { text: '', layer: null, round: 0 },
+      // Sổ cái phủ vùng: lần cuối mỗi vùng được ngó tới, tính bằng phút truyện.
+      coverage: {},
       // Cảnh hiện tại: dùng để biết ai đang có mặt, từ đó chỉ phát ràng buộc tri thức cho đúng người.
       scene: { layer: null, location: [], presentIds: [] },
       // Những chuyện "thiên hạ có thể biết". Ràng buộc tri thức là phép trừ giữa danh sách này và
@@ -198,6 +241,8 @@ window.NPC_ENGINE_DATA = (function() {
     target.rumorQueue = asArray(target.rumorQueue);
     target.traceQueue = asArray(target.traceQueue);
     target.threads = asArray(target.threads).map(newThread);
+    target.coverage = (target.coverage && typeof target.coverage === 'object' && !Array.isArray(target.coverage))
+      ? target.coverage : {};
     const digest = target.digest && typeof target.digest === 'object' ? target.digest : {};
     target.digest = { text: clean(digest.text), layer: asLayer(digest.layer), round: Math.max(0, parseInt(digest.round) || 0) };
     target.publicFacts = asArray(target.publicFacts);
@@ -415,7 +460,8 @@ window.NPC_ENGINE_DATA = (function() {
     IDENTITY: 'nhân dạng',
     TELEPORT: 'nhảy vị trí',
     RESURRECT: 'người chết trở lại',
-    CLOCK: 'thời gian lùi'
+    CLOCK: 'thời gian lùi',
+    WITNESS: 'chứng kiến từ xa'
   });
 
   function recordConflict(state, entry) {
@@ -758,6 +804,10 @@ window.NPC_ENGINE_DATA = (function() {
     addThread,
     ageThreads,
     THREAD_STAGES,
+    coverageKey,
+    touchCoverage,
+    coverageAge,
+    stalestRegions,
     recordConflict,
     clearConflicts,
     CONFLICT_KINDS,
