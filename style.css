@@ -656,10 +656,24 @@
   color: var(--we-text3);
   cursor: pointer;
 }
-.we-panel-settings:hover {
+.we-panel-settings:hover,
+.we-panel-eirlys:hover {
   color: var(--we-accent);
   border-color: var(--we-border);
   background: rgba(255,255,255,0.025);
+}
+/* Nút gọi Eirlys: cùng khuôn với nút cài đặt, chỉ khác biểu tượng. */
+.we-panel-eirlys {
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--we-text3);
+  cursor: pointer;
 }
 
 /* ===== Thanh Tab ===== */
@@ -4068,3 +4082,204 @@
   border-radius: 0 6px 6px 0;
 }
 
+
+/* ===================== Eirlys ===================== */
+/* Lớp phủ lên thân bảng, không phải mặt engine thứ ba. Phủ kín để hội thoại có đủ chỗ thở,
+   nhưng vẫn nằm TRONG bảng nên kéo bảng đi thì Eirlys đi theo. */
+.we-eirlys-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: flex;
+  background: var(--we-bg);
+}
+.we-eirlys-layer[hidden] { display: none; }
+.we-eirlys-panel {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 0;
+}
+
+/* ---- Đầu khung: mặt, tên, tâm trạng ---- */
+.we-eirlys-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 13px;
+  border-bottom: 1px solid var(--we-hairline);
+  flex-shrink: 0;
+}
+.we-eirlys-avatar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  border: 1px solid var(--we-hairline);
+  border-radius: 50%;
+  background: var(--we-card);
+}
+/* Đang nghĩ thì thở nhẹ. Không xoay tròn: quả cầu đã dùng hiệu ứng xoay cho "engine đang chạy",
+   dùng lại ở đây sẽ khiến hai chuyện khác hẳn nhau trông giống nhau. */
+.we-eirlys-avatar.is-busy { animation: we-eirlys-breathe 1.9s ease-in-out infinite; }
+@keyframes we-eirlys-breathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.07); }
+}
+.we-eirlys-face { display: block; }
+.we-eirlys-head-shape,
+.we-eirlys-head { fill: var(--we-card); stroke: var(--we-accent); stroke-width: 1.1; }
+.we-eirlys-ear { fill: var(--we-card); stroke: var(--we-accent); stroke-width: 1.1; stroke-linejoin: round; }
+.we-eirlys-line { fill: none; stroke: var(--we-accent); stroke-width: 1.3; stroke-linecap: round; }
+.we-eirlys-ident { flex: 1; min-width: 0; }
+.we-eirlys-name {
+  font-size: 14px;
+  letter-spacing: 0.04em;
+  color: var(--we-text);
+}
+.we-eirlys-mood {
+  font-size: 11px;
+  font-style: italic;
+  color: var(--we-text3);
+}
+.we-eirlys-head-actions { display: flex; gap: 4px; flex: none; }
+
+/* ---- Thân: hội thoại ---- */
+.we-eirlys-body {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+}
+.we-eirlys-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px 13px;
+}
+.we-eirlys-msg {
+  margin-bottom: 9px;
+  font-size: 12px;
+  line-height: 1.65;
+}
+.we-eirlys-msg-text {
+  padding: 8px 11px;
+  border-radius: 10px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.we-eirlys-msg--user .we-eirlys-msg-text {
+  margin-left: 28px;
+  color: var(--we-text);
+  background: var(--we-bg2);
+  border: 1px solid var(--we-hairline);
+}
+.we-eirlys-msg--eirlys .we-eirlys-msg-text {
+  margin-right: 28px;
+  color: var(--we-text2);
+  background: var(--we-card);
+  border: 1px solid var(--we-hairline);
+  border-left: 2px solid var(--we-accent);
+}
+/* Kỹ năng đã tra: để người chơi soi được Eirlys dựa vào đâu mà trả lời. */
+.we-eirlys-msg-used {
+  margin-top: 3px;
+  margin-right: 28px;
+  font-size: 10px;
+  font-style: italic;
+  color: var(--we-text3);
+}
+
+.we-eirlys-hello {
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--we-text2);
+}
+.we-eirlys-suggest {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+/* ---- Đề nghị chờ duyệt ---- */
+.we-eirlys-proposals { margin-top: 4px; }
+.we-eirlys-proposal {
+  padding: 9px 11px;
+  margin-bottom: 6px;
+  font-size: 12px;
+  line-height: 1.55;
+  background: var(--we-bg2);
+  border: 1px solid var(--we-gold);
+  border-radius: 9px;
+}
+.we-eirlys-proposal-label { color: var(--we-text); }
+.we-eirlys-proposal-why {
+  margin-top: 3px;
+  font-size: 11px;
+  font-style: italic;
+  color: var(--we-text3);
+}
+.we-eirlys-proposal-actions {
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+
+/* ---- Mẩu ghi chú ---- */
+.we-eirlys-notes {
+  margin-top: 12px;
+  padding-top: 9px;
+  border-top: 1px solid var(--we-hairline);
+}
+.we-eirlys-notes-title {
+  margin-bottom: 5px;
+  font-size: 10px;
+  letter-spacing: 0.05em;
+  color: var(--we-text3);
+}
+.we-eirlys-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 3px 0;
+  font-size: 11px;
+  line-height: 1.55;
+  color: var(--we-text2);
+}
+.we-eirlys-note span { flex: 1; }
+
+/* ---- Ô nhập ---- */
+.we-eirlys-input {
+  display: flex;
+  gap: 7px;
+  padding: 10px 13px;
+  border-top: 1px solid var(--we-hairline);
+  flex-shrink: 0;
+}
+.we-eirlys-input textarea {
+  flex: 1;
+  min-height: 34px;
+  max-height: 110px;
+  resize: vertical;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.we-eirlys-send { flex: none; }
+
+/* ---- Cài đặt ---- */
+.we-eirlys-settings {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px 13px;
+}
+.we-eirlys-settings-actions {
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+  margin-top: 10px;
+}

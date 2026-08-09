@@ -320,11 +320,13 @@ window.WORLD_ENGINE_UI = (function() {
         <div class="we-panel-corner-actions">
           <button class="we-panel-close">✕</button>
           <button class="we-panel-settings" id="we-btn-settings-open" title="Cài Đặt"><i class="fa-solid fa-gear"></i></button>
+          <button class="we-panel-eirlys" id="we-btn-eirlys" title="Hỏi Eirlys"><i class="fa-solid fa-comment-dots"></i></button>
         </div>
       </div>
       <div class="we-panel-body" id="we-panel-body">
         <div class="we-loading">Đang tải...</div>
       </div>
+      <div class="we-eirlys-layer" id="we-eirlys-layer" hidden></div>
     `;
     document.body.appendChild(panel);
     panelElement = panel;
@@ -339,6 +341,8 @@ window.WORLD_ENGINE_UI = (function() {
     }
 
     panel.querySelector('.we-panel-close').onclick = () => hidePanel();
+    const eirlysButton = panel.querySelector('#we-btn-eirlys');
+    if (eirlysButton) eirlysButton.onclick = () => toggleEirlys();
     panel.querySelector('.we-engine-face-toggle').onclick = (event) => {
       event.stopPropagation();
       advanceEngineFace();
@@ -6962,9 +6966,251 @@ window.WORLD_ENGINE_UI = (function() {
     }
   }
 
+  // ================= Eirlys =================
+  // Lớp phủ lên thân bảng, mở được từ cả hai mặt engine. Không phải mặt engine thứ ba: Eirlys không
+  // suy diễn gì, không chèn gì vào prompt, nên nó không có chỗ trong vòng xoay của quả cầu.
+
+  let _eirlysOpen = false;
+  let _eirlysSettingsOpen = false;
+
+  const eirlys = () => window.EIRLYS;
+  const eirlysData = () => window.EIRLYS_DATA;
+  const eirlysConfig = () => window.EIRLYS_SETTINGS;
+
+  // Sáu tư thế vẽ bằng SVG chứ không dùng ảnh: kho này không có đường nạp tài nguyên hình, mà SVG
+  // thì ăn theo biến màu sẵn có nên tự hợp với mọi bộ phối màu.
+  const EIRLYS_FACES = {
+    'ngồi yên':  { eyes: 'M8 13h3M17 13h3', mouth: 'M12 17q2 1.5 4 0', hint: 'đang rảnh' },
+    'đang tra':  { eyes: 'M8 12.5h3M17 12.5h3', mouth: 'M12.5 17h3', hint: 'đang tra cứu' },
+    'đang ghi':  { eyes: 'M8 13h3M17 13h3', mouth: 'M12 16.5q2 2 4 0', hint: 'đang ghi lại' },
+    'chưa rõ':   { eyes: 'M8 12h3M17 14h3', mouth: 'M12 17.5q2 -1.5 4 0', hint: 'không chắc' },
+    'xong rồi':  { eyes: 'M8 13.5q1.5 -2 3 0M17 13.5q1.5 -2 3 0', mouth: 'M11.5 16q2.5 2.5 5 0', hint: 'xong rồi' },
+    'đang chờ':  { eyes: 'M8 13h3M17 13h3', mouth: 'M12.5 17h3', hint: 'chờ bạn quyết' }
+  };
+
+  function renderEirlysFace(mood) {
+    const face = EIRLYS_FACES[mood] || EIRLYS_FACES['ngồi yên'];
+    return `<svg class="we-eirlys-face" viewBox="0 0 28 26" width="42" height="39" aria-hidden="true">
+      <path class="we-eirlys-ear" d="M4 9 L6 2 L11 6 Z"/>
+      <path class="we-eirlys-ear" d="M24 9 L22 2 L17 6 Z"/>
+      <rect class="we-eirlys-head" x="3" y="5" width="22" height="18" rx="9"/>
+      <path class="we-eirlys-line" d="${face.eyes}"/>
+      <path class="we-eirlys-line" d="${face.mouth}"/>
+    </svg>`;
+  }
+
+  function toggleEirlys(force) {
+    _eirlysOpen = force === undefined ? !_eirlysOpen : Boolean(force);
+    refreshEirlys();
+  }
+
+  function renderEirlysSettings() {
+    const st = eirlysConfig()?.getSettings?.(true) || {};
+    const api = eirlysConfig()?.resolveApi?.(st) || {};
+    const row = (label, inner, hint) => `<div class="we-input-group"><label>${h(label)}</label>${inner}`
+      + (hint ? `<div class="we-hint">${hint}</div>` : '') + '</div>';
+
+    const sourceOptions = [['npc', 'Mượn của Công Cụ Nhân Vật'], ['world', 'Mượn của Công Cụ Thế Giới'], ['own', 'Khai riêng']]
+      .map(([value, text]) => `<option value="${value}" ${st.apiSource === value ? 'selected' : ''}>${text}</option>`).join('');
+
+    const own = st.apiSource === 'own'
+      ? row('API URL', `<input class="we-eirlys-f-url" type="text" value="${u(st.apiUrl || '')}" style="width:100%;">`)
+        + row('Khoá API', `<input class="we-eirlys-f-key" type="password" value="${u(st.apiKey || '')}" style="width:100%;">`)
+        + row('Model', `<input class="we-eirlys-f-model" type="text" value="${u(st.model || '')}" style="width:100%;">`)
+      : `<div class="we-hint">${api.missing
+          ? '⚠ Engine được mượn chưa có API URL. Chọn nguồn khác hoặc khai riêng.'
+          : 'Đang dùng: ' + h(api.model || 'chưa rõ model')}</div>`;
+
+    return `<div class="we-eirlys-settings">
+      ${row('Nguồn API', `<select class="we-eirlys-f-source" style="width:100%;">${sourceOptions}</select>`,
+        'Eirlys hiếm khi cần cấu hình riêng. Mượn của engine nào đang chạy được là xong.')}
+      ${own}
+      ${row('Chi tiết ngữ cảnh', `<select class="we-eirlys-f-detail" style="width:100%;">
+        <option value="gọn" ${st.contextDetail === 'gọn' ? 'selected' : ''}>Gọn — rẻ hơn</option>
+        <option value="đủ" ${st.contextDetail === 'đủ' ? 'selected' : ''}>Đủ — kèm cả tóm tắt dài</option>
+      </select>`, 'Ảnh chụp trạng thái đi kèm MỌI câu hỏi, nên để gọn thì mỗi lượt hỏi rẻ hơn. Cần chi tiết thì Eirlys tự gọi kỹ năng đọc mà lấy.')}
+      ${row('', `<label class="we-switch-row"><input class="we-eirlys-f-actions" type="checkbox" ${st.allowActions !== false ? 'checked' : ''}> Cho Eirlys đề nghị thay đổi</label>`,
+        'Eirlys <b>không bao giờ tự sửa gì</b>, kể cả khi bật. Nó chỉ được đề nghị, bạn bấm duyệt mới chạy. Tắt thì nó chỉ trả lời chứ không đề nghị.')}
+      ${row('Dặn thêm', `<textarea class="we-eirlys-f-tone" rows="2" style="width:100%;" placeholder="Ví dụ: trả lời ngắn thôi">${h(st.tonePrompt || '')}</textarea>`)}
+      <div class="we-eirlys-settings-actions">
+        <button class="we-btn we-btn-sm we-eirlys-clear">Xoá hội thoại</button>
+        <button class="we-btn we-btn-sm we-eirlys-reset">Đặt lại cấu hình</button>
+      </div>
+    </div>`;
+  }
+
+  function renderEirlysBody() {
+    if (!eirlys() || !eirlysData()) {
+      return '<div class="we-empty">Eirlys chưa nạp được</div>';
+    }
+    if (_eirlysSettingsOpen) return renderEirlysSettings();
+
+    const history = eirlysData().loadHistory();
+    const messages = history.length
+      ? history.map(turn => `<div class="we-eirlys-msg we-eirlys-msg--${turn.role === 'eirlys' ? 'eirlys' : 'user'}">
+          <div class="we-eirlys-msg-text">${h(turn.text)}</div>
+          ${turn.used?.length ? `<div class="we-eirlys-msg-used">đã tra: ${h(turn.used.join(', '))}</div>` : ''}
+        </div>`).join('')
+      : `<div class="we-eirlys-hello">
+          <p>Tôi đọc được trạng thái của cả hai công cụ. Hỏi tôi về cách dùng, về nhân vật nào đó, hay vì sao có gì đó không chạy.</p>
+          <div class="we-eirlys-suggest">
+            <button class="we-btn we-btn-sm we-eirlys-ask" data-ask="Vì sao Công Cụ Nhân Vật không tự chạy?">Vì sao không tự chạy?</button>
+            <button class="we-btn we-btn-sm we-eirlys-ask" data-ask="Tình hình các nhân vật lúc này thế nào?">Tình hình lúc này?</button>
+            <button class="we-btn we-btn-sm we-eirlys-ask" data-ask="Preset của tôi sinh khối trạng thái trong chính văn thì phải làm gì?">Preset sinh khối trạng thái?</button>
+            <button class="we-btn we-btn-sm we-eirlys-ask" data-ask="Ràng buộc đang gửi cho AI chính gồm những gì?">Đang chèn gì vào prompt?</button>
+          </div>
+        </div>`;
+
+    const pending = eirlys().getPending();
+    const proposals = pending.length
+      ? `<div class="we-eirlys-proposals">${pending.map(item => `<div class="we-eirlys-proposal">
+          <div class="we-eirlys-proposal-label">${h(item.label)}</div>
+          ${item.why ? `<div class="we-eirlys-proposal-why">${h(item.why)}</div>` : ''}
+          <div class="we-eirlys-proposal-actions">
+            <button class="we-btn we-btn-sm we-eirlys-no" data-key="${h(item.key)}">Thôi</button>
+            <button class="we-btn we-btn-sm we-btn-primary we-eirlys-yes" data-key="${h(item.key)}">Làm đi</button>
+          </div>
+        </div>`).join('')}</div>`
+      : '';
+
+    const notes = eirlysData().loadNotes();
+    const noteBlock = notes.length
+      ? `<div class="we-eirlys-notes"><div class="we-eirlys-notes-title">Mẩu ghi chú</div>${notes.map(note =>
+          `<div class="we-eirlys-note"><span>${h(note.text)}</span>
+            <button class="we-icon-btn we-eirlys-note-drop" data-note-id="${h(note.id)}" title="Bỏ"><i class="fa-solid fa-xmark"></i></button>
+          </div>`).join('')}</div>`
+      : '';
+
+    return `<div class="we-eirlys-scroll" id="we-eirlys-scroll">${messages}${proposals}${noteBlock}</div>`;
+  }
+
+  function renderEirlysLayer() {
+    const mood = eirlys()?.getMood?.() || 'ngồi yên';
+    const busy = Boolean(eirlys()?.isRunning?.());
+    const face = EIRLYS_FACES[mood] || EIRLYS_FACES['ngồi yên'];
+
+    return `<div class="we-eirlys-panel">
+      <div class="we-eirlys-head">
+        <div class="we-eirlys-avatar${busy ? ' is-busy' : ''}">${renderEirlysFace(mood)}</div>
+        <div class="we-eirlys-ident">
+          <div class="we-eirlys-name">Eirlys</div>
+          <div class="we-eirlys-mood">${h(busy ? 'đang nghĩ...' : face.hint)}</div>
+        </div>
+        <div class="we-eirlys-head-actions">
+          <button class="we-icon-btn we-eirlys-settings-btn" title="Cài đặt Eirlys"><i class="fa-solid fa-gear"></i></button>
+          <button class="we-icon-btn we-eirlys-close" title="Đóng"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+      </div>
+      <div class="we-eirlys-body">${renderEirlysBody()}</div>
+      <div class="we-eirlys-input">
+        <textarea id="we-eirlys-question" rows="1" placeholder="Hỏi Eirlys..." ${busy ? 'disabled' : ''}></textarea>
+        <button class="we-btn we-btn-primary we-eirlys-send" ${busy ? 'disabled' : ''}>
+          <i class="fa-solid fa-${busy ? 'hourglass-half' : 'paper-plane'}"></i>
+        </button>
+      </div>
+    </div>`;
+  }
+
+  function refreshEirlys() {
+    const layer = document.getElementById('we-eirlys-layer');
+    if (!layer) return;
+    layer.hidden = !_eirlysOpen;
+    if (!_eirlysOpen) { layer.innerHTML = ''; return; }
+    layer.innerHTML = renderEirlysLayer();
+    bindEirlys();
+    const scroll = document.getElementById('we-eirlys-scroll');
+    if (scroll) scroll.scrollTop = scroll.scrollHeight;
+  }
+
+  async function sendEirlysQuestion(text) {
+    const question = String(text || '').trim();
+    if (!question) return;
+    refreshEirlys();
+    const result = await eirlys().ask(question);
+    if (result?.skipped) showToast(result.message, true);
+    refreshEirlys();
+  }
+
+  function bindEirlys() {
+    const layer = document.getElementById('we-eirlys-layer');
+    if (!layer) return;
+
+    layer.querySelector('.we-eirlys-close').onclick = () => toggleEirlys(false);
+    layer.querySelector('.we-eirlys-settings-btn').onclick = () => {
+      _eirlysSettingsOpen = !_eirlysSettingsOpen;
+      refreshEirlys();
+    };
+
+    const box = layer.querySelector('#we-eirlys-question');
+    const send = layer.querySelector('.we-eirlys-send');
+    if (send && box) {
+      send.onclick = () => sendEirlysQuestion(box.value);
+      box.onkeydown = event => {
+        // Enter gửi, Shift+Enter xuống dòng — thói quen của mọi khung chat.
+        if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); sendEirlysQuestion(box.value); }
+      };
+    }
+
+    layer.querySelectorAll('.we-eirlys-ask').forEach(button => {
+      button.onclick = () => sendEirlysQuestion(button.dataset.ask);
+    });
+
+    layer.querySelectorAll('.we-eirlys-yes').forEach(button => {
+      button.onclick = async () => {
+        button.disabled = true;
+        try {
+          const done = await eirlys().approve(button.dataset.key);
+          showToast(done);
+          refresh(true);
+        } catch (error) {
+          showToast('Không làm được: ' + (error?.message || error), true);
+        } finally {
+          refreshEirlys();
+        }
+      };
+    });
+    layer.querySelectorAll('.we-eirlys-no').forEach(button => {
+      button.onclick = () => { eirlys().dismiss(button.dataset.key); refreshEirlys(); };
+    });
+    layer.querySelectorAll('.we-eirlys-note-drop').forEach(button => {
+      button.onclick = () => { eirlysData().removeNote(button.dataset.noteId); refreshEirlys(); };
+    });
+
+    // ===== Cài đặt =====
+    const patch = value => eirlysConfig().patchSettings(value);
+    const bindField = (selector, key, read) => {
+      const element = layer.querySelector(selector);
+      if (element) element.onchange = () => { patch({ [key]: read(element) }); refreshEirlys(); };
+    };
+    bindField('.we-eirlys-f-source', 'apiSource', el => el.value);
+    bindField('.we-eirlys-f-detail', 'contextDetail', el => el.value);
+    bindField('.we-eirlys-f-actions', 'allowActions', el => el.checked);
+    bindField('.we-eirlys-f-url', 'apiUrl', el => el.value.trim());
+    bindField('.we-eirlys-f-key', 'apiKey', el => el.value.trim());
+    bindField('.we-eirlys-f-model', 'model', el => el.value.trim());
+    bindField('.we-eirlys-f-tone', 'tonePrompt', el => el.value);
+
+    const clearBtn = layer.querySelector('.we-eirlys-clear');
+    if (clearBtn) clearBtn.onclick = () => {
+      if (!confirm('Xoá toàn bộ hội thoại với Eirlys? Mẩu ghi chú vẫn giữ.')) return;
+      eirlys().reset();
+      _eirlysSettingsOpen = false;
+      refreshEirlys();
+    };
+    const resetBtn = layer.querySelector('.we-eirlys-reset');
+    if (resetBtn) resetBtn.onclick = () => {
+      if (!confirm('Đặt lại cấu hình Eirlys về mặc định?')) return;
+      eirlysConfig().resetSettings();
+      refreshEirlys();
+    };
+  }
+
   return {
     buildPanel, buildInputButton, showPanel, hidePanel, togglePanel, refresh, setStatus,
     setEvolvingUI, setInjectedScope,
+    // Eirlys tự gọi khi tâm trạng đổi, để giao diện vẽ lại mà không phải đụng DOM từ bên ngoài.
+    refreshEirlys,
+    toggleEirlys,
     // Cho engine ngoài báo "trạng thái chạy của tôi vừa đổi", để quả cầu vẽ lại hoạt ảnh xoay và
     // nút dừng. Không có đường này thì engine phải tự đụng vào DOM của quả cầu.
     refreshBallControls: () => updateBallControls(),

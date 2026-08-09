@@ -73,11 +73,50 @@
     }
   ];
 
-  const SHARED_UI_MODULES = ['world-engine-diag.js', 'world-engine-ui.js'];
+  // Eirlys nằm ở tầng DÙNG CHUNG chứ không phải một nhóm engine: nó không suy diễn gì, không chèn
+  // gì vào prompt gửi AI chính. Nó đọc trạng thái của cả hai công cụ, nên phải nạp được kể cả khi
+  // một trong hai đang tắt — đúng vị thế của world-engine-diag.js bên cạnh.
+  const SHARED_UI_MODULES = [
+    'world-engine-diag.js',
+    'eirlys-settings.js',
+    'eirlys-data.js',
+    'eirlys-knowledge.js',
+    'eirlys-skills.js',
+    'eirlys.js',
+    'world-engine-ui.js'
+  ];
   const SHARED_UI_CONTRACTS = {
     WORLD_ENGINE_DIAG: ['collect', 'download'],
     WORLD_ENGINE_UI: ['buildPanel', 'buildInputButton', 'refresh']
   };
+
+  // Eirlys CỐ Ý không nằm trong khế ước cứng ở trên. Khế ước cứng là cổng chặn: thiếu một hàm là
+  // cả tầng dùng chung bị coi như hỏng, và hai engine không khởi tạo được. Eirlys chỉ trả lời câu
+  // hỏi — nó hỏng thì người dùng mất một tiện ích, mất luôn cả hai engine mới là thảm hoạ.
+  // Nên nó được kiểm riêng, thiếu thì ghi log và đi tiếp.
+  const EIRLYS_CONTRACTS = {
+    EIRLYS_SETTINGS: ['getSettings', 'patchSettings', 'resolveApi'],
+    EIRLYS_DATA: ['loadHistory', 'appendTurn', 'loadNotes'],
+    EIRLYS_KNOWLEDGE: ['search', 'render'],
+    EIRLYS_SKILLS: ['catalogue', 'runRead', 'runAction'],
+    EIRLYS: ['init', 'ask', 'approve', 'getPending']
+  };
+
+  function checkEirlys() {
+    const missing = [];
+    for (const [name, functions] of Object.entries(EIRLYS_CONTRACTS)) {
+      const module = window[name];
+      if (!module) { missing.push(name); continue; }
+      for (const fn of functions) {
+        if (typeof module[fn] !== 'function') missing.push(`${name}.${fn}`);
+      }
+    }
+    if (missing.length) {
+      console.warn('[Eirlys] Nạp không đủ, tính năng hỏi đáp sẽ tắt (hai engine không bị ảnh hưởng):', missing.join(', '));
+      return false;
+    }
+    return true;
+  }
 
   function getBaseUrl() {
     const scripts = document.getElementsByTagName('script');
@@ -862,6 +901,12 @@
       if (sharedRuntimeReady && loadedEngines.get('npc') && window.NPC_ENGINE) {
         try { window.NPC_ENGINE.init(); }
         catch (e) { console.warn('[Công Cụ Nhân Vật] Khởi tạo thất bại (không nghiêm trọng)', e); }
+      }
+      // Eirlys nằm ở tầng dùng chung nên khởi tạo không phụ thuộc engine nào bật — nhưng cũng
+      // không được phép kéo theo engine nào nếu chính nó hỏng.
+      if (sharedRuntimeReady && checkEirlys()) {
+        try { window.EIRLYS.init(); }
+        catch (e) { console.warn('[Eirlys] Khởi tạo thất bại (không nghiêm trọng)', e); }
       }
     }
   }

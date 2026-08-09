@@ -148,6 +148,21 @@ Engine không tự hiểu địa lý. Vị trí lưu dưới dạng đường d�
 - **Đối soát và chữa dữ liệu** — lùi hồ sơ về khớp số tầng thật, gỡ liên kết hỏng
 - **Tự kiểm tra việc chèn** — xem chính xác ràng buộc có thực sự vào prompt gửi cho mô hình hay không
 
+### ❄️ Eirlys — người quản gia
+
+Trợ lý hỏi đáp, mở bằng nút 💬 ở góc bảng, dùng được từ cả hai mặt engine.
+
+**Eirlys không phải engine thứ ba.** Nó không suy diễn gì, không đụng vào chính văn, không chèn gì vào prompt gửi AI chính. Nó chỉ đọc trạng thái hai công cụ và trả lời.
+
+- **Kho tri thức cục bộ** về chính extension này — đây là thứ ngăn nó bịa. Hỏi "vì sao NPC không tự chạy" mà không có kho thì mô hình sẽ dựng ra một cơ chế nghe rất hợp lý nhưng không tồn tại. Không có mục nào khớp thì nó nói thẳng là không rõ
+- **Kỹ năng đọc** — tra hồ sơ nhân vật, tuyến hệ quả, sổ mâu thuẫn, ràng buộc đang gửi cho AI, trạng thái Công Cụ Thế Giới, chẩn đoán. Chạy ngay vì không đổi gì cả
+- **Kỹ năng sửa** — Eirlys **không bao giờ tự thi hành**. Nó chỉ được *đề nghị*, bạn bấm duyệt mới chạy. Chốt chặn nằm ở tầng thi hành chứ không ở prompt: mô hình gọi tên kỹ năng sửa qua đường đọc thì vẫn bị chặn
+- **Một vòng công cụ, không hơn** — cho mô hình gọi kỹ năng tuỳ ý thì một câu hỏi ngốn cả chục lượt API mà bạn chẳng biết vì sao hoá đơn tăng
+- **Sáu tâm trạng** vẽ bằng SVG, đổi theo ngữ nghĩa câu trả lời
+- **Mượn API** của engine nào đang chạy được, khỏi khai khoá lần thứ ba
+
+Eirlys hỏng thì hai engine **không bị ảnh hưởng** — nó cố ý nằm ngoài khế ước cứng của tầng dùng chung.
+
 ### 💾 Lưu trữ & đồng bộ
 
 - Lưu trạng thái **theo từng cuộc trò chuyện**, đính kèm luôn vào dữ liệu chat của Tavern → đồng bộ đa thiết bị tự nhiên, không cần dịch vụ ngoài.
@@ -208,7 +223,7 @@ Hai engine đánh số **độc lập với nhau**. Xem nhật ký cập nhật 
 ## 🙏 Ghi công
 
 - Dự án gốc **世界引擎 / World Engine** — tác giả **Disnight**, giấy phép MIT.
-- Một số ý tưởng của Công Cụ Nhân Vật — đồng hồ thế giới, bốn kiểu hẹn, theo dõi nhân dạng, tách sự việc hậu trường khỏi sự việc trong truyện đã biết, chọn nhân vật theo mức liên quan, sổ mâu thuẫn, ba tầng độ lộ, phối hợp hai chiều giữa hai engine, gói chẩn đoán không kèm nguyên văn, cắt khối theo nhãn, rào chắn nhất quán, tuyến hệ quả tự sinh — tham khảo từ [**world-backstage**](https://github.com/h675786161-prog/world-backstage) (v0.8–v1.5.6) của **h675786161-prog**, giấy phép MIT. Phần cài đặt được viết lại theo khuôn dữ liệu của kho này, không chép mã.
+- Một số ý tưởng của Công Cụ Nhân Vật — đồng hồ thế giới, bốn kiểu hẹn, theo dõi nhân dạng, tách sự việc hậu trường khỏi sự việc trong truyện đã biết, chọn nhân vật theo mức liên quan, sổ mâu thuẫn, ba tầng độ lộ, phối hợp hai chiều giữa hai engine, gói chẩn đoán không kèm nguyên văn, cắt khối theo nhãn, rào chắn nhất quán, tuyến hệ quả tự sinh, và **Eirlys** (dựa trên ý tưởng trợ lý 玲七) — tham khảo từ [**world-backstage**](https://github.com/h675786161-prog/world-backstage) (v0.8–v1.5.6) của **h675786161-prog**, giấy phép MIT. Phần cài đặt được viết lại theo khuôn dữ liệu của kho này, không chép mã.
 
 ---
 
