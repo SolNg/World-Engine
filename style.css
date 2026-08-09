@@ -140,6 +140,28 @@
 /* Trạng thái thu gọn ở cạnh màn hình: thanh nhỏ bán trong suốt, hover/chạm vào sẽ sáng lên gợi ý có thể kéo ra */
 #we-input-btn.we-ball-tucked { opacity: 0.6; cursor: pointer; }
 #we-input-btn.we-ball-tucked:hover { opacity: 1; }
+
+/* Chấm "có diễn biến chưa xem". Engine chạy ngầm xong thì không có dấu hiệu nào khác để biết.
+   Vẫn thấy được khi quả cầu đã nép vào cạnh màn hình — đó chính là lúc cần nó nhất. */
+#we-input-btn.we-ball-unread::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--we-gold);
+  box-shadow: 0 0 6px var(--we-gold);
+  animation: we-unread-pulse 2.4s ease-in-out infinite;
+  pointer-events: none;
+  z-index: 3;
+}
+#we-input-btn.we-ball-tucked.we-ball-unread { opacity: 0.85; }
+@keyframes we-unread-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
 #we-input-btn.we-ball > span { position: absolute; inset: 0; pointer-events: none; }
 
 /* Lõi cầu hai mặt: mặt Thế Giới là quả địa cầu, mặt Ký Ức dùng ảnh vector "vân tay + kính lúp". */
@@ -3923,6 +3945,20 @@
   justify-content: flex-end;
   margin-top: 7px;
 }
+
+/* ---- Bia mộ ---- */
+.we-npc-tombstone {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 0;
+  font-size: 12px;
+  color: var(--we-text2);
+  border-bottom: 1px solid var(--we-hairline);
+}
+.we-npc-tombstone:last-child { border-bottom: none; }
+.we-npc-tombstone span { flex: 1; }
+.we-npc-tombstone em { color: var(--we-text3); font-style: normal; font-size: 11px; }
 
 /* ---- Sổ mâu thuẫn ---- */
 .we-npc-conflict {

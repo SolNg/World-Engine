@@ -139,6 +139,18 @@ window.EIRLYS_SKILLS = (function() {
       }
     },
     {
+      id: 'xem_bia_mo',
+      risk: 'đọc',
+      label: 'Xem những tên đã bị chặn dựng lại',
+      params: '{}',
+      run: () => {
+        const state = requireNpc();
+        const rows = asArray(state.tombstones).map(stone =>
+          `${stone.name}${asArray(stone.aliases).length ? ' (còn gọi: ' + stone.aliases.join(', ') + ')' : ''}`);
+        return rows.length ? rows.join('\n') : 'Chưa chặn tên nào.';
+      }
+    },
+    {
       id: 'xem_vung_nguoi',
       risk: 'đọc',
       label: 'Xem vùng nào lâu chưa được ngó tới',

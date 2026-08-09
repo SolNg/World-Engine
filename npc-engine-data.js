@@ -152,6 +152,20 @@ window.NPC_ENGINE_DATA = (function() {
     return cooled;
   }
 
+  // Hai người vừa làm chung một việc thì có quan hệ, dù hồ sơ trước đó chưa ghi gì. Ghi hai chiều:
+  // quan hệ một chiều là thứ đọc lên nghe rất lạ — A coi B là đồng hành mà B không biết A là ai.
+  function linkNpcs(a, b) {
+    if (!a || !b || a.id === b.id) return;
+    const touch = (from, to) => {
+      if (!Array.isArray(from.relations.npcs)) from.relations.npcs = [];
+      const existing = from.relations.npcs.find(item => normalized(item?.name) === normalized(to.name));
+      if (existing) return;
+      from.relations.npcs.push({ name: to.name, type: 'quen biết', attitude: '' });
+    };
+    touch(a, b);
+    touch(b, a);
+  }
+
   // ========== Sổ cái phủ vùng ==========
   // Engine chọn nhân vật theo mức liên quan, mà "liên quan" gần như luôn nghĩa là ở gần người chơi.
   // Hệ quả: chỗ nào người chơi không lai vãng thì đóng băng vĩnh viễn — cả một vùng đứng im hàng
@@ -211,6 +225,8 @@ window.NPC_ENGINE_DATA = (function() {
       digest: { text: '', layer: null, round: 0 },
       // Sổ cái phủ vùng: lần cuối mỗi vùng được ngó tới, tính bằng phút truyện.
       coverage: {},
+      // Bia mộ: những cái tên người chơi đã cố ý xoá, mô hình không được dựng lại.
+      tombstones: [],
       // Cảnh hiện tại: dùng để biết ai đang có mặt, từ đó chỉ phát ràng buộc tri thức cho đúng người.
       scene: { layer: null, location: [], presentIds: [] },
       // Những chuyện "thiên hạ có thể biết". Ràng buộc tri thức là phép trừ giữa danh sách này và
@@ -243,6 +259,10 @@ window.NPC_ENGINE_DATA = (function() {
     target.threads = asArray(target.threads).map(newThread);
     target.coverage = (target.coverage && typeof target.coverage === 'object' && !Array.isArray(target.coverage))
       ? target.coverage : {};
+    target.tombstones = asArray(target.tombstones)
+      .filter(item => item && clean(item.name))
+      .map(item => ({ name: clean(item.name), aliases: unique(item.aliases), at: parseInt(item.at) || 0 }))
+      .slice(-TOMBSTONE_LIMIT);
     const digest = target.digest && typeof target.digest === 'object' ? target.digest : {};
     target.digest = { text: clean(digest.text), layer: asLayer(digest.layer), round: Math.max(0, parseInt(digest.round) || 0) };
     target.publicFacts = asArray(target.publicFacts);
@@ -517,7 +537,45 @@ window.NPC_ENGINE_DATA = (function() {
       other.relations.npcs = asArray(other.relations?.npcs)
         .filter(link => normalized(link?.id) !== normalized(npc.id) && normalized(link?.name) !== normalized(npc.name));
     }
+    // Bia mộ: xoá tay rồi thì lượt sau mô hình phải thôi thêm lại. Không có vế này thì "xoá hẳn"
+    // chỉ có tác dụng đúng một lượt, và người dùng phải tự gõ tên vào danh sách chặn mới yên.
+    addTombstone(state, npc.name, npc.aliases);
     return npc;
+  }
+
+  // ========== Bia mộ ==========
+  // Ghi lại những cái tên người chơi đã CỐ Ý xoá. Khác với kho lưu trữ: kho là "người này rời sân
+  // khấu", bia mộ là "đừng dựng người này lên nữa". Bỏ được bằng tay khi đổi ý.
+  const TOMBSTONE_LIMIT = 60;
+
+  function addTombstone(state, name, aliases) {
+    const primary = clean(name);
+    if (!state || !primary) return null;
+    if (!Array.isArray(state.tombstones)) state.tombstones = [];
+    const existing = state.tombstones.find(item => normalized(item.name) === normalized(primary));
+    if (existing) return existing;
+    const stone = { name: primary, aliases: unique(aliases), at: Date.now() };
+    state.tombstones.push(stone);
+    if (state.tombstones.length > TOMBSTONE_LIMIT) {
+      state.tombstones = state.tombstones.slice(-TOMBSTONE_LIMIT);
+    }
+    return stone;
+  }
+
+  function removeTombstone(state, name) {
+    const wanted = normalized(name);
+    const before = asArray(state?.tombstones).length;
+    if (!state) return false;
+    state.tombstones = asArray(state.tombstones).filter(item => normalized(item.name) !== wanted);
+    return state.tombstones.length !== before;
+  }
+
+  // Tên này có bị chặn không — xét cả biệt danh, vì mô hình hay gọi bằng tên khác ở lượt sau.
+  function isTombstoned(state, name) {
+    const wanted = normalized(name);
+    if (!wanted) return false;
+    return asArray(state?.tombstones).some(item =>
+      normalized(item.name) === wanted || asArray(item.aliases).some(alias => normalized(alias) === wanted));
   }
 
   function reviveNpc(state, idOrName) {
@@ -804,6 +862,11 @@ window.NPC_ENGINE_DATA = (function() {
     addThread,
     ageThreads,
     THREAD_STAGES,
+    linkNpcs,
+    addTombstone,
+    removeTombstone,
+    isTombstoned,
+    TOMBSTONE_LIMIT,
     coverageKey,
     touchCoverage,
     coverageAge,

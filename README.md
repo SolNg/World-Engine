@@ -120,6 +120,12 @@ Việc người chơi làm phải có dư âm, nhưng dư âm đẻ vô tội v�
 
 Bạn có quyền phủ quyết: mỗi tuyến có nút *Cho nguội* và *Bỏ hẳn*.
 
+#### Hai người cùng làm một việc
+
+Nhân vật không sống tách rời nhau. Hành động có người khác tham gia thì engine đồng bộ hai chiều: cả hai cùng được ghi nhật ký, cùng đóng một dấu việc chung, **vị trí kéo về cùng nhau**, quan hệ nối hai chiều.
+
+Không có vế này thì A rủ B đi ăn sẽ ra hai hành động chẳng ăn nhập nhau, và ràng buộc vị trí gửi cho AI chính tự mâu thuẫn — cùng một lúc B vừa ở quán ăn vừa ở thành khác.
+
 #### Ba đường tri thức
 
 Chuyện công khai **không** có nghĩa là mọi người tự động biết. Mỗi mục tri thức nhân vật thu được phải đi qua một trong ba đường, và mô hình phải ghi rõ đường nào:
@@ -160,6 +166,8 @@ Engine không tự hiểu địa lý. Vị trí lưu dưới dạng đường d�
 - **Cắt khối theo nhãn** — nếu preset của bạn sinh **khối trạng thái kẹp trong chính văn** ("Sự kiện song song", "Báo cáo vận hành thế giới", bảng ETA), gõ tên khối vào đây là engine tự cắt. Những khối đó là bảng do AI chính *bịa ra*, không phải chuyện đã xảy ra — engine đọc vào là dựng hồ sơ theo lời bịa, mà engine cũng chèn trạng thái vào prompt, nên cái nó đọc lại chính là cái nó vừa viết ra. **Đừng cắt** đoạn tự sự kể chuyện xảy ra ở nơi khác (POV khác): đó là chính văn thật
 - **Sổ mâu thuẫn** — ghi lại chỗ chính văn nói khác với hồ sơ đang lưu: nhân dạng đổi, nhân vật nhảy vị trí không qua đường đi, người chết trở lại, đồng hồ bị kéo lùi. Engine **vẫn nghe theo chính văn**, sổ không chặn gì cả — nó chỉ khiến việc trôi hiện ra để bạn còn thấy mà sửa tay
 - **Sửa hồ sơ tay** — chữa mọi trục khi mô hình chấm sai, thêm nhân vật bị bỏ sót, xoá người bị nhận nhầm
+- **Bia mộ** — xoá hẳn một nhân vật thì tên họ và biệt danh vào danh sách chặn, lượt sau mô hình không dựng lại được nữa. Không có nó thì *"xoá hẳn"* chỉ có tác dụng đúng một lượt
+- **Chấm vàng trên quả cầu** — có engine chạy xong mà bạn chưa mở ra xem. Vẫn thấy được khi quả cầu đã nép vào cạnh màn hình
 - **Điền lại hàng loạt** — quét từ đầu cuộc trò chuyện để dựng hồ sơ cho phần quá khứ, dùng khi mới cài giữa chừng
 - **Xem tại chỗ** — nút *"Đang làm gì?"* sinh đoạn tự sự ngôi thứ nhất, không gửi vào chat, không đổi trạng thái, không tiến thời gian. Đoạn văn bị **khoá nhân cách**: bám trạng thái đã chốt, chỉ nghĩ được về điều nhân vật đã biết, và viết đúng năng lực biểu đạt của họ (trẻ con và học giả nghĩ bằng vốn từ khác nhau)
 - **Bản lưu theo cuộc trò chuyện** — tạo, khôi phục, xuất, nhập

@@ -506,6 +506,8 @@ window.WORLD_ENGINE_UI = (function() {
       // Đặt mặt mới sang phía bên kia trước, rồi để trình duyệt hoàn tất nửa sau của cú lật.
       void panelElement.offsetWidth;
       panelElement.classList.remove('we-panel-flip-in');
+      // Lật sang mặt nào thì mặt đó coi như đã xem — chấm chưa xem của nó phải tắt.
+      markSeen(target.id);
       window.setTimeout(() => { _panelFlipping = false; }, 220);
     }, 180);
   }
@@ -4711,6 +4713,7 @@ window.WORLD_ENGINE_UI = (function() {
     panelElement.style.display = 'flex';
     panelVisible = true;
     refresh();
+    markSeen();
   }
 
   function hidePanel() {
@@ -5060,6 +5063,42 @@ window.WORLD_ENGINE_UI = (function() {
     return callEngineFace(face, 'getSettings', {}) || {};
   }
 
+  // ===== Chấm "có diễn biến chưa xem" =====
+  // Engine chạy ngầm xong thì người dùng chẳng có dấu hiệu nào để biết, trừ khi họ đang mở bảng.
+  // Chấm này ghi nhớ vòng cuối cùng người dùng ĐÃ MỞ RA XEM, và sáng lên khi engine đã đi xa hơn.
+  const UNREAD_KEY = 'we-unread-seen';
+
+  function readSeen() {
+    try { return JSON.parse(localStorage.getItem(UNREAD_KEY) || '{}') || {}; }
+    catch (error) { return {}; }
+  }
+
+  function currentRound(faceId) {
+    try {
+      if (faceId === 'npc') return parseInt(window.NPC_ENGINE_DATA?.loadState?.()?.round) || 0;
+      return parseInt(window.WORLD_ENGINE_CORE?.loadState?.()?.round) || 0;
+    } catch (error) { return 0; }
+  }
+
+  // Đánh dấu đã đọc cho mặt đang mở. Chỉ gọi khi bảng THẬT SỰ hiện ra — đánh dấu lúc engine chạy
+  // xong thì chấm không bao giờ sáng, mà đó lại đúng là lúc cần sáng nhất.
+  function markSeen(faceId) {
+    const id = faceId || _engineFace;
+    const seen = readSeen();
+    seen[id] = currentRound(id);
+    try { localStorage.setItem(UNREAD_KEY, JSON.stringify(seen)); } catch (error) { /* riêng tư chặn thì thôi */ }
+    updateBallControls();
+  }
+
+  function hasUnread(faceId) {
+    const seen = readSeen();
+    const last = parseInt(seen[faceId]);
+    const now = currentRound(faceId);
+    // Chưa từng xem lần nào thì đừng kêu ngay — chấm sáng lúc mới cài chỉ gây hoang mang.
+    if (!Number.isFinite(last)) return false;
+    return now > last;
+  }
+
   function updateBallControls() {
     const ball = document.getElementById('we-input-btn');
     if (!ball) return;
@@ -5110,6 +5149,14 @@ window.WORLD_ENGINE_UI = (function() {
       : `${face.label}: nhấn để mở bảng điều khiển`;
     ball.setAttribute('aria-label', ball.title);
     if (active) ball.classList.remove('we-ball-success', 'we-ball-fail');
+
+    // Chấm chưa xem: sáng cho BẤT KỲ mặt nào có diễn biến mới, kể cả mặt đang không hiển thị —
+    // engine kia chạy xong mà quả cầu im lặng thì người dùng không có cách nào biết.
+    const unreadFaces = ['world', 'npc'].filter(hasUnread);
+    ball.classList.toggle('we-ball-unread', unreadFaces.length > 0 && !active);
+    if (unreadFaces.length && !active) {
+      ball.title += ` · có diễn biến mới chưa xem (${unreadFaces.join(', ')})`;
+    }
   }
 
   function syncBallFace() {
@@ -5608,6 +5655,15 @@ window.WORLD_ENGINE_UI = (function() {
     });
   }
 
+  function renderNpcTombstones() {
+    const list = npcData()?.loadState?.()?.tombstones || [];
+    if (!list.length) return '<div class="we-empty">Chưa chặn tên nào</div>';
+    return list.map(stone => `<div class="we-npc-tombstone">
+      <span>${h(stone.name)}${stone.aliases?.length ? ` <em>(${h(stone.aliases.join(', '))})</em>` : ''}</span>
+      <button class="we-btn we-btn-sm we-npc-tombstone-drop" data-name="${h(stone.name)}">Bỏ chặn</button>
+    </div>`).join('');
+  }
+
   function renderNpcEditor(npc, isNew) {
     const location = npc.location || {};
     const faction = npc.faction || {};
@@ -5997,6 +6053,14 @@ window.WORLD_ENGINE_UI = (function() {
   // Nhật ký cập nhật của Công Cụ Nhân Vật, tách riêng khỏi CHANGELOG của Công Cụ Thế Giới
   // vì hai engine đánh số phiên bản độc lập.
   const NPC_CHANGELOG = [
+    { version: '1.5.0', date: '2026-08-10', items: [
+      'Phối hợp sinh hoạt nhóm: hành động có người khác tham gia thì cả hai cùng được ghi nhật ký, cùng đóng một dấu việc chung, vị trí kéo về cùng nhau, quan hệ nối hai chiều. Trước đây mỗi nhân vật được suy diễn độc lập, nên A rủ B đi ăn thì ra hai hành động chẳng ăn nhập nhau — và ràng buộc vị trí gửi cho AI chính tự mâu thuẫn với chính nó.',
+      'Bia mộ: xoá hẳn một nhân vật thì tên họ và biệt danh vào danh sách chặn, lượt sau mô hình không thêm lại được nữa. Không có cơ chế này thì "xoá hẳn" chỉ có tác dụng đúng một lượt, phải tự gõ tên vào danh sách chặn mới yên. Xem và bỏ chặn ở tab Lưu Trữ → Bảo Trì.',
+      'Trần token riêng cho từng pha: trích xuất, hoạt động ngầm, tóm tắt, xem tại chỗ. Ba pha có nhu cầu khác hẳn nhau — dùng chung một trần là hoặc bóp nghẹt pha đầu, hoặc cho hai pha cuối quyền tiêu vô tội vạ. Để 0 là dùng chung như cũ.',
+      'Đọc được phương án kết nối đã lưu của SillyTavern (Connection Manager) và chép URL cùng model xuống, khỏi gõ lại lần thứ ba. Khoá API thì Tavern giữ riêng nên vẫn phải tự điền — giao diện nói rõ. Bản Tavern cũ thì mục này tự ẩn.',
+      'Chấm vàng trên quả cầu khi có engine chạy xong mà chưa mở ra xem. Sáng cho bất kỳ mặt nào có diễn biến mới, kể cả mặt đang không hiển thị. Vẫn thấy được khi quả cầu đã nép vào cạnh màn hình.',
+      'Ý tưởng phối hợp sinh hoạt nhóm, bia mộ, trần token theo mô-đun, phương án đã lưu và chấm chưa đọc tham khảo từ world-backstage v1.7.1, v2.1.0 và v2.3.0-alpha.3 (h675786161-prog, giấy phép MIT).'
+    ] },
     { version: '1.4.0', date: '2026-08-09', items: [
       'Khoá nhân cách cho nút "Đang làm gì?": đoạn tự sự bị ràng theo ba thứ — trạng thái đã chốt (ghi trọng thương thì không nhảy nhót), nhận thức (chỉ nghĩ được về điều họ đã biết), và năng lực biểu đạt (trẻ con, nông phu và học giả nghĩ bằng vốn từ khác nhau). Thêm lời dặn rằng nhạt nhẽo, chờ đợi, nghỉ ngơi đều là trạng thái hợp lệ — nhân vật không xoay quanh người chơi.',
       'Sửa lỗi rò nhận thức ở nút "Đang làm gì?": trước đây prompt gửi kèm TÓM TẮT THẾ GIỚI, tức là đưa cho mô hình đúng những chuyện nhân vật chưa chắc biết rồi bảo nó viết dòng suy nghĩ của người đó. Giờ gửi tri thức của chính nhân vật, không gửi tóm tắt thế giới.',
@@ -6108,7 +6172,24 @@ window.WORLD_ENGINE_UI = (function() {
     // ===== API riêng =====
     // Công Cụ Nhân Vật gọi API riêng, không dùng chung với Công Cụ Thế Giới, để suy diễn nhân vật
     // không tranh lượt gọi với suy diễn thế giới. Bỏ trống phần này thì engine im lặng hoàn toàn.
-    const apiBody = `
+    // Phương án đã lưu của Tavern: chỉ hiện khi thật sự đọc được, bản Tavern cũ thì ẩn hẳn đi.
+    const tavernProfiles = window.NPC_ENGINE_SETTINGS?.listTavernProfiles?.() || [];
+    const profileBlock = tavernProfiles.length
+      ? `<div class="we-input-group">
+          <label>Phương Án Đã Lưu Của SillyTavern</label>
+          <div style="display:flex;gap:6px;align-items:end;">
+            <select id="we-npc-tavern-profile" style="flex:1;">
+              <option value="">-- Chọn để chép sang --</option>
+              ${tavernProfiles.map(profile =>
+                `<option value="${u(profile.id)}">${h(profile.name)}${profile.model ? ' · ' + h(profile.model) : ''}</option>`).join('')}
+            </select>
+            <button class="we-btn" id="we-npc-apply-profile" style="white-space:nowrap;flex-shrink:0;">Chép Sang</button>
+          </div>
+          <div class="we-hint">Chép URL và tên model từ Connection Manager của Tavern xuống các ô bên dưới, khỏi gõ lại. <b>Khoá API thì Tavern giữ riêng và không đưa ra ngoài</b>, nên phần đó bạn vẫn phải tự điền.</div>
+        </div>`
+      : '';
+
+    const apiBody = profileBlock + `
       ${select('we-npc-connection-mode', 'Phương Thức Kết Nối', settings.connectionMode === 'proxy' ? 'proxy' : 'direct', [
         ['direct', 'Kết Nối Trực Tiếp (Mặc Định)'],
         ['proxy', 'Qua Proxy Của SillyTavern (Khắc Phục CORS)']
@@ -6137,7 +6218,17 @@ window.WORLD_ENGINE_UI = (function() {
         <div style="flex:1;">${num('we-npc-temperature', 'Nhiệt Độ', settings.temperature)}</div>
         <div style="flex:1;">${num('we-npc-max-tokens', 'Giới Hạn Đầu Ra', settings.maxTokens)}</div>
       </div>
-      ${hint('Nhiệt độ thấp (0.2–0.4) cho trích xuất bám sát chính văn, ít bịa. Cao hơn 0.7 thì hoạt động ngầm sáng tạo hơn nhưng dễ đi lệch truyện. Giới hạn đầu ra cần đủ lớn để chứa hồ sơ nhiều nhân vật — thiếu thì JSON bị cắt giữa chừng và hỏng.')}`;
+      ${hint('Nhiệt độ thấp (0.2–0.4) cho trích xuất bám sát chính văn, ít bịa. Cao hơn 0.7 thì hoạt động ngầm sáng tạo hơn nhưng dễ đi lệch truyện. Giới hạn đầu ra cần đủ lớn để chứa hồ sơ nhiều nhân vật — thiếu thì JSON bị cắt giữa chừng và hỏng.')}
+      <div class="we-npc-editor-group">Giới hạn riêng từng pha — để 0 là dùng chung giới hạn ở trên</div>
+      <div class="we-input-group" style="display:flex;gap:6px;">
+        <div style="flex:1;">${num('we-npc-tokens-extract', 'Trích Xuất', settings.extractMaxTokens)}</div>
+        <div style="flex:1;">${num('we-npc-tokens-offscreen', 'Hoạt Động Ngầm', settings.offscreenMaxTokens)}</div>
+      </div>
+      <div class="we-input-group" style="display:flex;gap:6px;">
+        <div style="flex:1;">${num('we-npc-tokens-digest', 'Tóm Tắt', settings.digestMaxTokens)}</div>
+        <div style="flex:1;">${num('we-npc-tokens-peek', 'Xem Tại Chỗ', settings.peekMaxTokens)}</div>
+      </div>
+      ${hint('Ba pha có nhu cầu khác hẳn nhau: trích xuất trả về hồ sơ nhiều nhân vật nên cần rộng, hoạt động ngầm trả vài hành động, còn tóm tắt và xem tại chỗ chỉ vài trăm chữ. Dùng chung một giới hạn là hoặc bóp nghẹt pha đầu, hoặc cho hai pha cuối quyền tiêu vô tội vạ.')}`;
 
     const runBody = toggle('we-npc-engine-enabled', 'Bật Công Cụ Nhân Vật', settings.engineEnabled !== false,
         'Tắt thì ngừng cả trích xuất lẫn chèn ràng buộc, và gỡ luôn phần đã chèn khỏi prompt. Hồ sơ nhân vật vẫn được giữ nguyên, bật lại là có ngay.')
@@ -6279,7 +6370,10 @@ window.WORLD_ENGINE_UI = (function() {
     const maintainBody = `<button class="we-btn" id="we-npc-repair" style="width:100%;margin-bottom:4px;">Đối Soát Và Chữa Dữ Liệu</button>`
       + hint('Lùi hồ sơ về khớp với số tầng hội thoại thật, rồi quét sửa những chỗ không nhất quán tích tụ sau nhiều lượt: id trùng, quan hệ trỏ tới nhân vật đã bị xoá, tri thức trỏ tới sự thật không còn, nhân vật đánh dấu vào kho mà vẫn nằm ở danh sách hoạt động. Chỉ sửa, không xoá dữ liệu thật. Việc này cũng tự chạy mỗi lần mở cuộc trò chuyện.')
       + `<button class="we-btn" id="we-npc-unhide-all" style="width:100%;margin:12px 0 4px;">Bỏ Ẩn Toàn Bộ Tin Nhắn</button>`
-      + hint('Công cụ cứu hộ cho người dùng bản cũ. Bộ Nhớ Ký Ức trước đây có tính năng ẩn chính văn đã được tóm tắt bao phủ; nay engine đó đã bị gỡ nên không còn ai bỏ ẩn nữa. Nút này quét cuộc trò chuyện hiện tại và gỡ mọi cờ ẩn còn sót. <b>Chạy một lần cho mỗi cuộc trò chuyện cũ là đủ.</b>');
+      + hint('Công cụ cứu hộ cho người dùng bản cũ. Bộ Nhớ Ký Ức trước đây có tính năng ẩn chính văn đã được tóm tắt bao phủ; nay engine đó đã bị gỡ nên không còn ai bỏ ẩn nữa. Nút này quét cuộc trò chuyện hiện tại và gỡ mọi cờ ẩn còn sót. <b>Chạy một lần cho mỗi cuộc trò chuyện cũ là đủ.</b>')
+      + `<div class="we-npc-editor-group" style="margin-top:14px;">Bia mộ — những cái tên đã bị chặn dựng lại</div>`
+      + `<div id="we-npc-tombstones">${renderNpcTombstones()}</div>`
+      + hint('Xoá hẳn một nhân vật thì tên họ vào đây, và lượt sau mô hình không thêm lại được nữa. Không có cơ chế này thì "xoá hẳn" chỉ có tác dụng đúng một lượt. Đổi ý thì bấm bỏ chặn.');
 
     const themeBody = select('we-npc-theme-select', 'Bộ phối màu của mặt Nhân Vật', getStoredNpcTheme(),
       WE_THEMES.map(theme => [theme.id, theme.name]),
@@ -6521,6 +6615,16 @@ window.WORLD_ENGINE_UI = (function() {
       };
     });
 
+    document.querySelectorAll('.we-npc-tombstone-drop').forEach(button => {
+      button.onclick = () => {
+        const state = npcData().loadState();
+        npcData().removeTombstone(state, button.dataset.name);
+        npcData().saveState(state);
+        showToast(`Đã bỏ chặn "${button.dataset.name}"`);
+        refresh(true);
+      };
+    });
+
     document.querySelectorAll('.we-npc-clear-conflicts').forEach(button => {
       button.onclick = () => {
         if (!confirm('Xoá toàn bộ sổ mâu thuẫn? Hồ sơ nhân vật không đổi.')) return;
@@ -6639,6 +6743,19 @@ window.WORLD_ENGINE_UI = (function() {
     bindNumber('we-npc-max-tokens', 'maxTokens');
     bindNumber('we-npc-api-retries', 'apiAutoRetries');
     bindNumber('we-npc-api-timeout', 'apiTimeoutMs');
+    bindNumber('we-npc-tokens-extract', 'extractMaxTokens');
+    bindNumber('we-npc-tokens-offscreen', 'offscreenMaxTokens');
+    bindNumber('we-npc-tokens-digest', 'digestMaxTokens');
+    bindNumber('we-npc-tokens-peek', 'peekMaxTokens');
+
+    const applyProfile = document.getElementById('we-npc-apply-profile');
+    if (applyProfile) applyProfile.onclick = () => {
+      const id = document.getElementById('we-npc-tavern-profile')?.value;
+      if (!id) { showToast('Chưa chọn phương án nào', true); return; }
+      const done = window.NPC_ENGINE_SETTINGS?.applyTavernProfile?.(id);
+      showToast(done ? `Đã chép "${done.name}" — nhớ điền khoá API` : 'Phương án này không có URL hay model để chép', !done);
+      if (done) refresh(true);
+    };
     bindText('we-npc-tone-prompt', 'tonePrompt');
     bindText('we-npc-name-blacklist', 'nameBlacklist');
     bindText('we-npc-filter-tags', 'filterTags');

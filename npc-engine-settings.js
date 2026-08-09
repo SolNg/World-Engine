@@ -1,7 +1,7 @@
 // npc-engine-settings.js — Cấu hình độc lập của Công Cụ Nhân Vật (chỉ dùng chung phần triển khai API/lập lịch, không chia sẻ giá trị cấu hình)
 window.NPC_ENGINE_SETTINGS = (function() {
   const STORAGE_KEY = 'npc_engine_settings';
-  const VERSION = '1.4.0';
+  const VERSION = '1.5.0';
 
   const FOG_MODES = ['off', 'fog', 'strict'];
   const KNOWLEDGE_SCOPES = ['in-scene', 'all', 'none'];
@@ -16,6 +16,15 @@ window.NPC_ENGINE_SETTINGS = (function() {
     temperature: 0.3,
     maxTokens: 65000,
     apiTimeoutMs: 120000,
+
+    // Trần token riêng cho từng pha. Ba pha có nhu cầu khác hẳn nhau: trích xuất trả về cả hồ sơ
+    // nhiều nhân vật, hoạt động ngầm trả vài hành động, tóm tắt chỉ trăm chữ. Dùng chung một trần
+    // là hoặc bóp nghẹt pha đầu, hoặc cho pha cuối quyền tiêu vô tội vạ.
+    // Để 0 nghĩa là dùng trần chung ở trên.
+    extractMaxTokens: 0,
+    offscreenMaxTokens: 0,
+    digestMaxTokens: 1200,
+    peekMaxTokens: 800,
     apiAutoRetries: 0,
 
     // ===== Vận hành =====
@@ -112,6 +121,10 @@ window.NPC_ENGINE_SETTINGS = (function() {
       manualReadRounds: 1,
 
       maxTokens: Math.max(1, parseInt(merged.maxTokens) || 65000),
+      extractMaxTokens: clampInt(merged.extractMaxTokens, 0, 200000, 0),
+      offscreenMaxTokens: clampInt(merged.offscreenMaxTokens, 0, 200000, 0),
+      digestMaxTokens: clampInt(merged.digestMaxTokens, 0, 200000, DEFAULTS.digestMaxTokens),
+      peekMaxTokens: clampInt(merged.peekMaxTokens, 0, 200000, DEFAULTS.peekMaxTokens),
       temperature: clampFloat(merged.temperature, 0, 2, DEFAULTS.temperature),
 
       npcCoreLimit: clampInt(merged.npcCoreLimit, 1, 100, DEFAULTS.npcCoreLimit),
@@ -164,6 +177,45 @@ window.NPC_ENGINE_SETTINGS = (function() {
     return saveSettings({ ...getSettings(true), ...(patch || {}) });
   }
 
+  // ========== Phương án kết nối đã lưu của SillyTavern ==========
+  // Đọc danh sách Connection Manager của Tavern để khỏi bắt người dùng khai lại URL và model lần
+  // thứ ba. Chỉ ĐỌC rồi chép sang cấu hình engine — không gọi qua dịch vụ của Tavern, vì hình dạng
+  // dịch vụ đó đổi theo bản Tavern còn khuôn cấu hình bên này thì không.
+  //
+  // Dò phòng thủ: bản Tavern cũ không có Connection Manager, và tên trường khác nhau giữa các bản.
+  // Không thấy gì thì trả mảng rỗng và giao diện tự ẩn mục này đi.
+  function listTavernProfiles() {
+    try {
+      const ctx = (typeof SillyTavern !== 'undefined' && SillyTavern.getContext) ? SillyTavern.getContext() : null;
+      const raw = ctx?.extensionSettings?.connectionManager?.profiles;
+      if (!Array.isArray(raw)) return [];
+      return raw
+        .map(profile => ({
+          id: String(profile?.id || profile?.name || '').trim(),
+          name: String(profile?.name || profile?.id || '').trim(),
+          apiUrl: String(profile?.['api-url'] || profile?.apiUrl || profile?.server || '').trim(),
+          model: String(profile?.model || '').trim()
+        }))
+        .filter(profile => profile.id && profile.name);
+    } catch (error) {
+      console.warn('[Công Cụ Nhân Vật] Không đọc được phương án kết nối của Tavern', error);
+      return [];
+    }
+  }
+
+  // Chép một phương án sang cấu hình engine. Khoá API thì Tavern giữ riêng và không đưa ra ngoài,
+  // nên phần đó người dùng vẫn phải tự điền — giao diện nói rõ thay vì để họ ngồi đoán.
+  function applyTavernProfile(id) {
+    const profile = listTavernProfiles().find(item => item.id === String(id || '').trim());
+    if (!profile) return null;
+    const patch = {};
+    if (profile.apiUrl) patch.apiUrl = profile.apiUrl;
+    if (profile.model) patch.model = profile.model;
+    if (!Object.keys(patch).length) return null;
+    patchSettings(patch);
+    return profile;
+  }
+
   return {
     STORAGE_KEY,
     VERSION,
@@ -173,6 +225,8 @@ window.NPC_ENGINE_SETTINGS = (function() {
     WORLD_SCALES,
     getSettings,
     saveSettings,
-    patchSettings
+    patchSettings,
+    listTavernProfiles,
+    applyTavernProfile
   };
 })();

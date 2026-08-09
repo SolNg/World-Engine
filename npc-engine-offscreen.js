@@ -57,6 +57,14 @@ Nhân vật có dự định từ lượt trước thì phải xử lý theo th�
 
 Với nhân vật có dự định đến hạn hoặc lỗi thời, phần "action" phải mô tả KẾT CỤC của dự định đó, và trường "intent" chỉ điền khi họ có dự định MỚI.
 
+【HAI NGƯỜI CÙNG LÀM MỘT VIỆC】
+Nhân vật không sống tách rời nhau. Hành động có người khác tham gia thì phải ghi tên họ vào "with".
+
+- A rủ B đi ăn thì cả hai đang ở CÙNG MỘT CHỖ, làm CÙNG MỘT VIỆC, trong CÙNG MỘT KHOẢNG THỜI GIAN. Không được để A đi ăn còn B lại đang ở nơi khác làm chuyện khác.
+- Chỉ cần viết MỘT mục cho việc đó, đặt ở người chủ động, rồi liệt kê những người kia vào "with". Đừng viết hai mục riêng cho hai người — viết riêng là hai người sẽ trôi ra hai hướng.
+- Chỉ ghi tên người CÓ TRONG danh sách nhân vật vắng mặt bên dưới. Người ngoài danh sách thì cứ nhắc trong câu "action", đừng đưa vào "with".
+- Việc làm một mình thì để "with" rỗng. Đây là trường hợp thường gặp nhất.
+
 【TIN ĐỒN】
 Hành động nào đủ lộ liễu để lan tới tai người khác thì đánh dấu "becameRumor": true và viết "rumorText" theo giọng tin đồn — không chắc chắn, không đầy đủ, đúng như cách tin tức thật sự lan truyền. Hành động bí mật thì để false.
 
@@ -97,6 +105,7 @@ Chỉ xuất một khối JSON hợp lệ, không kèm giải thích, không kè
       "name": "tên nhân vật",
       "action": "nhân vật đã làm gì, một câu ngắn",
       "timeRef": "mốc thời gian đối chiếu của hành động này, theo cách chính văn diễn đạt",
+      "with": ["tên những nhân vật khác cùng làm việc này, để rỗng nếu làm một mình"],
       "visibility": "công khai / kín đáo / bí mật",
       "becameRumor": false,
       "rumorText": "nội dung tin đồn nếu becameRumor là true",

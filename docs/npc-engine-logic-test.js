@@ -382,6 +382,104 @@ const baseSettings = () => config.getSettings(true);
   check('cắt ở ranh giới từ, không đứt giữa chữ', !/\s…/.test(shortened));
 }
 
+// ===== Phối hợp sinh hoạt nhóm: hai người cùng làm một việc phải đối xứng =====
+// A rủ B đi ăn mà mỗi người được suy diễn độc lập thì ra hai hành động chẳng ăn nhập nhau, và
+// ràng buộc vị trí gửi cho AI chính tự mâu thuẫn với chính nó.
+{
+  const state = data.defaultState();
+  const a = data.upsertNpc(state, { name: 'Lý Mộ Bạch', tier: 'core', significance: 85 });
+  a.location.path = ['Đại Chu', 'Giang Nam', 'Dương Châu'];
+  const b = data.upsertNpc(state, { name: 'Tô Tiểu Muội', tier: 'core', significance: 70 });
+  b.location.path = ['Đại Chu', 'Quan Trung', 'Trường An'];
+
+  const result = engine.applyOffscreen(state, {
+    activities: [{
+      name: 'Lý Mộ Bạch',
+      action: 'Rủ đi ăn ở quán bên sông',
+      with: ['Tô Tiểu Muội', 'Người Không Có Thật']
+    }]
+  }, 70);
+
+  const after = data.findNpc(state, 'Tô Tiểu Muội');
+  check('người cùng làm cũng được ghi nhật ký', after.offscreenLog.length === 1);
+  check('nhật ký người kia nêu tên bạn đồng hành', after.offscreenLog[0].action.includes('Lý Mộ Bạch'));
+  // Điểm mấu chốt: cùng làm một việc thì phải CÙNG MỘT CHỖ.
+  check('vị trí được kéo về cùng nhau', after.location.path.join('›') === 'Đại Chu›Giang Nam›Dương Châu');
+  check('cả hai đều tính là đã hành động', result.acted.length === 2);
+  check('việc chung được đóng cùng một dấu',
+    after.offscreenLog[0].groupId === data.findNpc(state, 'Lý Mộ Bạch').offscreenLog[0].groupId);
+  check('báo ra ngoài có việc chung', result.groups.length === 1);
+
+  // Quan hệ hai chiều: một chiều thì đọc lên rất lạ — A coi B là đồng hành mà B không biết A là ai.
+  check('quan hệ được nối hai chiều',
+    data.findNpc(state, 'Lý Mộ Bạch').relations.npcs.some(item => item.name === 'Tô Tiểu Muội')
+    && after.relations.npcs.some(item => item.name === 'Lý Mộ Bạch'));
+
+  // Người ngoài hồ sơ thì bỏ qua, đồng bộ vị trí cho người không theo dõi là vô nghĩa.
+  check('người không có trong hồ sơ bị bỏ qua', state.npcs.length === 2);
+
+  // Làm một mình thì không đóng dấu nhóm — đây mới là trường hợp thường gặp.
+  const alone = data.defaultState();
+  data.upsertNpc(alone, { name: 'Một Mình', tier: 'core' });
+  engine.applyOffscreen(alone, { activities: [{ name: 'Một Mình', action: 'Ngồi uống trà', with: [] }] }, 71);
+  check('làm một mình thì không có dấu nhóm',
+    data.findNpc(alone, 'Một Mình').offscreenLog[0].groupId === null);
+}
+
+// ===== Bia mộ: xoá tay thì mô hình đừng dựng lại =====
+// Không có vế này thì "xoá hẳn" chỉ có tác dụng đúng một lượt, và người dùng phải tự gõ tên vào
+// danh sách chặn mới yên.
+{
+  const state = data.defaultState();
+  data.upsertNpc(state, { name: 'Nhận Nhầm', tier: 'core', aliases: ['Kẻ Lạ Mặt'] });
+  data.removeNpc(state, 'Nhận Nhầm');
+
+  check('xoá tay thì dựng bia mộ', state.tombstones.length === 1);
+  check('bia mộ giữ cả biệt danh', state.tombstones[0].aliases.includes('Kẻ Lạ Mặt'));
+  check('tra được theo tên chính', data.isTombstoned(state, 'Nhận Nhầm') === true);
+  check('tra được theo biệt danh', data.isTombstoned(state, 'Kẻ Lạ Mặt') === true);
+  check('tên khác thì không bị chặn', data.isTombstoned(state, 'Người Khác') === false);
+
+  // Mô hình thêm lại ở lượt sau: phải bị chặn, cả khi gọi bằng biệt danh.
+  const merged = engine.mergeExtraction(state, {
+    npcs: [
+      { name: 'Nhận Nhầm', tier: 'core', significance: 90 },
+      { name: 'Kẻ Lạ Mặt', tier: 'core', significance: 90 },
+      { name: 'Người Thật', tier: 'core', significance: 80 }
+    ]
+  }, 80);
+  check('tên bị chặn không được dựng lại', !data.findNpc(state, 'Nhận Nhầm'));
+  check('biệt danh cũng bị chặn', state.npcs.length === 1);
+  check('người khác vẫn vào bình thường', Boolean(data.findNpc(state, 'Người Thật')));
+  check('báo ra ngoài số bị chặn', merged.blocked.length === 2);
+
+  // Đổi ý thì bỏ chặn được.
+  check('bỏ chặn được', data.removeTombstone(state, 'Nhận Nhầm') === true);
+  engine.mergeExtraction(state, { npcs: [{ name: 'Nhận Nhầm', tier: 'core', significance: 90 }] }, 81);
+  check('bỏ chặn rồi thì thêm lại được', Boolean(data.findNpc(state, 'Nhận Nhầm')));
+
+  data.saveState(state);
+  check('bia mộ sống sót qua lưu/đọc', Array.isArray(data.loadState().tombstones));
+}
+
+// ===== Trần token riêng từng pha =====
+{
+  const source = require('fs').readFileSync(require('path').join(__dirname, '..', 'npc-engine.js'), 'utf8');
+  check('có hàm chọn trần theo pha', /function phaseSettings\(st, phase\)/.test(source));
+  for (const phase of ['extract', 'offscreen', 'digest', 'peek']) {
+    check(`pha ${phase} dùng trần riêng`, source.includes(`phaseSettings(st, '${phase}')`));
+  }
+  // Để 0 thì phải rơi về trần chung, nếu không cấu hình cũ sẽ đột ngột bị bóp về 0 token.
+  const st = config.getSettings(true);
+  check('mặc định của hai pha đầu là dùng chung',
+    st.extractMaxTokens === 0 && st.offscreenMaxTokens === 0);
+  check('hai pha ngắn có trần riêng sẵn',
+    st.digestMaxTokens > 0 && st.peekMaxTokens > 0);
+  config.patchSettings({ extractMaxTokens: 5000 });
+  check('đặt trần riêng thì nhận', config.getSettings(true).extractMaxTokens === 5000);
+  config.patchSettings({ extractMaxTokens: 0 });
+}
+
 // ===== Ba đường tri thức: chuỗi vật lý kiểm được bằng mã =====
 // Chuyện công khai KHÔNG có nghĩa là mọi người tự động biết. Nhân vật ở cách xa nửa bản đồ mà bỗng
 // biết chuyện vừa xảy ra là lỗi nặng nhất của loại hệ thống này — nó phá đúng thứ engine sinh ra để giữ.

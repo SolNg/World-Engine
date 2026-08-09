@@ -92,7 +92,7 @@ window.NPC_ENGINE = (function() {
   // Tách riêng khỏi phần gọi API để kiểm thử được mà không cần mạng.
 
   function mergeExtraction(state, parsed, layer) {
-    const result = { added: [], updated: [], deaths: [], facts: [], conflicts: [] };
+    const result = { added: [], updated: [], deaths: [], facts: [], conflicts: [], blocked: [] };
     if (!parsed || typeof parsed !== 'object') return result;
 
     const st = settings();
@@ -103,6 +103,14 @@ window.NPC_ENGINE = (function() {
     for (const incoming of asArray(parsed.npcs)) {
       const name = clean(incoming?.name);
       if (!name) continue;
+
+      // Bia mộ: người chơi đã cố ý xoá thì mô hình đừng dựng lại. Xét cả biệt danh, vì lượt sau nó
+      // hay gọi bằng tên khác. Không có chốt này thì "xoá hẳn" chỉ có tác dụng đúng một lượt.
+      if (data().isTombstoned(state, name)
+          || asArray(incoming.aliases).some(alias => data().isTombstoned(state, alias))) {
+        result.blocked.push(name);
+        continue;
+      }
 
       const existing = data().findNpc(state, name);
       const isNew = !existing;
@@ -298,7 +306,7 @@ window.NPC_ENGINE = (function() {
   // ================= Gộp kết quả hoạt động ngầm =================
 
   function applyOffscreen(state, parsed, layer) {
-    const result = { acted: [], rumors: [], moves: [], traces: [], threads: [] };
+    const result = { acted: [], rumors: [], moves: [], traces: [], threads: [], groups: [] };
     if (!parsed || typeof parsed !== 'object') return result;
 
     const currentLayer = asLayer(layer);
@@ -308,16 +316,55 @@ window.NPC_ENGINE = (function() {
       if (!npc || npc.status.archived || npc.status.alive === false) continue;
 
       const action = clean(activity.action);
+
+      // Người cùng làm việc này. Chỉ nhận ai đang có trong hồ sơ và không phải chính họ — mô hình
+      // hay kèm cả người ngoài danh sách, mà đồng bộ vị trí cho người không theo dõi thì vô nghĩa.
+      const companions = asArray(activity.with)
+        .map(name => data().findNpc(state, name))
+        .filter(other => other && other.id !== npc.id && !other.status.archived && other.status.alive !== false);
+
       if (action) {
+        // Việc chung đóng cùng một dấu, để sau này nhìn nhật ký còn biết hai dòng này là một việc.
+        const groupId = companions.length ? `group:${currentLayer}:${npc.id}` : null;
+        const names = [npc, ...companions].map(item => item.name).filter(Boolean);
+
         npc.offscreenLog.push({
           layer: currentLayer,
           round: state.round,
           action,
           timeRef: clean(activity.timeRef),
           visibility: clean(activity.visibility) || 'kín đáo',
-          becameRumor: activity.becameRumor === true
+          becameRumor: activity.becameRumor === true,
+          groupId,
+          withNames: companions.map(item => item.name)
         });
         result.acted.push(npc.id);
+
+        // Cùng làm một việc thì phải CÙNG MỘT CHỖ. Không đồng bộ vế này thì hai người "cùng đi ăn"
+        // vẫn nằm ở hai đầu bản đồ, và ràng buộc vị trí gửi cho AI chính sẽ tự mâu thuẫn với nhau.
+        for (const other of companions) {
+          other.offscreenLog.push({
+            layer: currentLayer,
+            round: state.round,
+            action: `${action} (cùng ${names.filter(name => name !== other.name).join(', ')})`,
+            timeRef: clean(activity.timeRef),
+            visibility: clean(activity.visibility) || 'kín đáo',
+            becameRumor: false,
+            groupId,
+            withNames: names.filter(name => name !== other.name)
+          });
+          // Người chủ động đang đứng yên thì kéo bạn đồng hành về cùng chỗ. Nếu người chủ động đang
+          // đi đường thì để yên — lúc đó "cùng nhau" nghĩa là cùng lên đường, phần move lo tiếp.
+          if (!npc.location.movingTo && asArray(npc.location.path).length) {
+            other.location.path = [...npc.location.path];
+            other.location.movingTo = null;
+            other.location.etaRounds = 0;
+          }
+          // Hai người vừa làm chung một việc thì có quan hệ, dù trước đó hồ sơ chưa ghi gì.
+          data().linkNpcs(npc, other);
+          if (!result.acted.includes(other.id)) result.acted.push(other.id);
+          result.groups.push({ groupId, action, names });
+        }
       }
 
       const destination = asArray(activity.move?.to).map(clean).filter(Boolean);
@@ -548,7 +595,7 @@ window.NPC_ENGINE = (function() {
     try {
       // Tóm tắt chỉ dài trăm chữ, đừng để nó ăn ngân sách token của hai pha kia.
       const parsed = await callModel(window.NPC_ENGINE_PROMPT.buildDigestPrompt(facts),
-        { ...st, maxTokens: Math.min(1200, parseInt(st.maxTokens) || 1200) });
+        phaseSettings(st, 'digest'));
       const text = clean(parsed?.digest);
       if (!text) return '';
       state.digest = { text, layer: asLayer(state.chatLayer), round: state.round || 0 };
@@ -886,6 +933,20 @@ window.NPC_ENGINE = (function() {
   // Tham số đầu của callApi phải là CHUỖI: bên trong nó tự bọc thành [{ role: 'user', content: prompt }].
   // Truyền mảng messages vào sẽ khiến content thành mảng object và API trả HTTP 400
   // ("at least one contents field is required").
+  // Trần token của từng pha. Để 0 thì rơi về trần chung — cấu hình cũ vẫn chạy y như trước.
+  const PHASE_TOKEN_KEYS = {
+    extract: 'extractMaxTokens',
+    offscreen: 'offscreenMaxTokens',
+    digest: 'digestMaxTokens',
+    peek: 'peekMaxTokens'
+  };
+
+  function phaseSettings(st, phase) {
+    const key = PHASE_TOKEN_KEYS[phase];
+    const own = key ? Math.max(0, parseInt(st?.[key]) || 0) : 0;
+    return own ? { ...st, maxTokens: own } : st;
+  }
+
   async function callModel(prompt, st) {
     if (typeof prompt !== 'string') {
       throw new Error('Prompt gửi cho API phải là chuỗi, nhận được: ' + typeof prompt);
@@ -1002,7 +1063,7 @@ window.NPC_ENGINE = (function() {
         previousTimeLabel: previousTime.label,
         pendingFacts: asArray(state.publicFacts).filter(fact => fact.acknowledged !== true).slice(-12),
         storyDay: asLayer(state.lastStoryDay)
-      }), st);
+      }), phaseSettings(st, 'extract'));
       const merged = mergeExtraction(state, extraction, layer);
 
       // Sự việc hậu trường vừa được AI chính kể ra thì từ đây mới tính là chuyện trong truyện.
@@ -1018,7 +1079,7 @@ window.NPC_ENGINE = (function() {
         { fallbackMinutes: st.fallbackMinutesPerTurn });
 
       // --- Pha 2: hoạt động ngầm cho NPC trọng yếu đang vắng mặt ---
-      let offscreen = { acted: [], rumors: [], moves: [], traces: [], threads: [] };
+      let offscreen = { acted: [], rumors: [], moves: [], traces: [], threads: [], groups: [] };
       const absent = state.npcs.filter(npc =>
         npc.tier === 'core' &&
         !npc.status.archived &&
@@ -1059,7 +1120,7 @@ window.NPC_ENGINE = (function() {
           rumors: asArray(state.rumorQueue),
           traces: asArray(state.traceQueue),
           dialogue
-        }), st);
+        }), phaseSettings(st, 'offscreen'));
         offscreen = applyOffscreen(state, activities, layer);
       }
 
@@ -1105,10 +1166,12 @@ window.NPC_ENGINE = (function() {
         offscreen.rumors.length ? `${offscreen.rumors.length} tin đồn` : '',
         offscreen.traces.length ? `${offscreen.traces.length} dấu vết` : '',
         offscreen.threads.length ? `${offscreen.threads.length} tuyến hệ quả` : '',
+        offscreen.groups.length ? `${offscreen.groups.length} việc chung` : '',
         acknowledged.length ? `${acknowledged.length} chuyện vào truyện` : '',
         merged.deaths.length ? `${merged.deaths.length} qua đời` : '',
         // Báo ra ngoài luôn: sổ mâu thuẫn chỉ có tác dụng nếu người chơi biết là có gì mới trong đó.
-        merged.conflicts.length ? `${merged.conflicts.length} mâu thuẫn` : ''
+        merged.conflicts.length ? `${merged.conflicts.length} mâu thuẫn` : '',
+        merged.blocked.length ? `${merged.blocked.length} bị bia mộ chặn` : ''
       ].filter(Boolean).join(' · ');
       setStatus('Hoàn tất — ' + summary);
 
@@ -1561,7 +1624,7 @@ window.NPC_ENGINE = (function() {
           clockLabel: data().formatClock(nowMinutes),
           worldDigest: clean(worldState.worldDigest)
         }),
-        st.maxTokens, st.temperature, abortController?.signal, st
+        phaseSettings(st, 'peek').maxTokens, st.temperature, abortController?.signal, st
       );
       setStatus(`Đã xem ${npc.name}`);
       // Cố ý KHÔNG saveState: xem là xem, không phải một lượt diễn biến.

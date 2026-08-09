@@ -115,6 +115,33 @@ check('có công tắc và trần tuyến hệ quả',
 // Mô tả phải nói rõ vì sao trần để thấp, nếu không người dùng sẽ nâng lên rồi ngập việc vặt.
 check('mô tả trần giải thích lý do để thấp', ui.includes('danh sách việc vặt'));
 
+// ===== Bia mộ =====
+check('có bảng bia mộ trong tab Bảo Trì',
+  ui.includes('renderNpcTombstones') && ui.includes('Bia mộ'));
+check('có nút bỏ chặn', ui.includes('we-npc-tombstone-drop') && ui.includes('removeTombstone'));
+
+// ===== Trần token riêng từng pha =====
+for (const id of ['we-npc-tokens-extract', 'we-npc-tokens-offscreen', 'we-npc-tokens-digest', 'we-npc-tokens-peek']) {
+  check(`có ô ${id}`, ui.includes(id));
+}
+check('gắn đúng khoá cấu hình',
+  ui.includes("'extractMaxTokens'") && ui.includes("'peekMaxTokens'"));
+
+// ===== Phương án kết nối đã lưu của Tavern =====
+check('đọc được danh sách phương án', ui.includes('listTavernProfiles'));
+check('có nút chép sang', ui.includes('we-npc-apply-profile') && ui.includes('applyTavernProfile'));
+// Tavern không đưa khoá API ra ngoài — phải nói rõ, đừng để người dùng ngồi đoán vì sao vẫn lỗi.
+check('nói rõ khoá API không chép được', ui.includes('Tavern giữ riêng'));
+
+// ===== Chấm báo có diễn biến chưa xem =====
+check('có chấm chưa xem', ui.includes('we-ball-unread') && ui.includes('function hasUnread'));
+check('mở bảng thì đánh dấu đã xem', ui.includes('markSeen()'));
+check('lật mặt engine cũng đánh dấu', ui.includes('markSeen(target.id)'));
+// Mới cài mà chấm sáng ngay thì chỉ gây hoang mang.
+check('chưa từng xem thì không kêu', ui.includes('if (!Number.isFinite(last)) return false;'));
+check('chấm có kiểu dáng và vẫn thấy khi nép cạnh',
+  css.includes('.we-ball-unread') && css.includes('we-ball-tucked.we-ball-unread'));
+
 // ===== Tóm tắt tình hình nhân vật lấp khoảng trống trang chủ =====
 check('trang chủ gọi tóm tắt', ui.includes('getDigest'));
 // Bản mô hình viết là văn xuôi, không có nhãn để cắt — giao diện phải phân biệt hai dạng.
@@ -427,7 +454,7 @@ for (const cls of ['we-hint', 'we-btn-sm', 'we-switch-row']) {
     'we-npc-nav-row', 'we-npc-nav-list',
     // Nút của trình soạn: kiểu dáng lấy từ .we-btn, lớp riêng chỉ để gắn sự kiện.
     'we-npc-edit', 'we-npc-add', 'we-npc-save', 'we-npc-delete', 'we-npc-cancel-edit', 'we-npc-peek',
-    'we-npc-clear-conflicts', 'we-npc-thread-cool', 'we-npc-thread-drop',
+    'we-npc-clear-conflicts', 'we-npc-thread-cool', 'we-npc-thread-drop', 'we-npc-tombstone-drop',
     // Nút biểu tượng: kiểu dáng lấy từ .we-icon-btn, lớp riêng chỉ để gắn sự kiện.
     'we-npc-digest-redo'
   ]);

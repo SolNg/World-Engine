@@ -186,6 +186,45 @@ window.EIRLYS_KNOWLEDGE = (function() {
         + 'Tóm tắt trang chủ có dòng "Lâu chưa ngó" khi có vùng nguội quá hai ngày truyện.'
     },
     {
+      id: 'viec-chung',
+      topic: 'Hai nhân vật cùng làm một việc',
+      keywords: ['cùng nhau', 'việc chung', 'đi cùng', 'rủ nhau', 'nhóm', 'hai người', 'đối xứng'],
+      text: 'Hành động có người khác tham gia thì mô hình phải ghi tên họ vào trường "with", và engine đồng bộ hai chiều: cả hai cùng được ghi nhật ký, cùng đóng một dấu việc chung, vị trí kéo về cùng nhau, quan hệ được nối hai chiều.\n'
+        + 'Không có cơ chế này thì A rủ B đi ăn sẽ ra hai hành động chẳng ăn nhập nhau, và ràng buộc vị trí gửi cho AI chính tự mâu thuẫn với chính nó — cùng một lúc B vừa ở quán ăn vừa ở thành khác.\n'
+        + 'Chỉ người CÓ trong hồ sơ mới được đồng bộ. Người ngoài thì chỉ nhắc trong câu mô tả.'
+    },
+    {
+      id: 'bia-mo',
+      topic: 'Bia mộ — chặn mô hình dựng lại nhân vật đã xoá',
+      keywords: ['bia mộ', 'xoá hẳn', 'xoá nhân vật', 'thêm lại', 'dựng lại', 'chặn tên', 'nhận nhầm'],
+      text: 'Xoá hẳn một nhân vật thì tên họ (kèm biệt danh) vào danh sách bia mộ, và lượt sau mô hình không thêm lại được nữa. Không có cơ chế này thì "xoá hẳn" chỉ có tác dụng đúng một lượt.\n'
+        + 'Xem và bỏ chặn ở tab Lưu Trữ → Bảo Trì. Khác với Đưa Vào Kho: kho là "người này rời sân khấu", bia mộ là "đừng dựng người này lên nữa".\n'
+        + 'Trạng thái lượt chạy sẽ báo "n bị bia mộ chặn" khi có tên bị chặn.'
+    },
+    {
+      id: 'tran-token',
+      topic: 'Trần token riêng từng pha',
+      keywords: ['token', 'giới hạn đầu ra', 'max tokens', 'json bị cắt', 'tốn token', 'đắt'],
+      text: 'Ba pha có nhu cầu khác hẳn nhau: trích xuất trả về hồ sơ nhiều nhân vật nên cần rộng, hoạt động ngầm trả vài hành động, còn tóm tắt và xem tại chỗ chỉ vài trăm chữ.\n'
+        + 'Tab API Riêng có bốn ô giới hạn riêng cho từng pha. Để 0 là dùng chung giới hạn tổng ở trên. Mặc định: hai pha đầu dùng chung, tóm tắt 1200, xem tại chỗ 800.\n'
+        + 'JSON bị cắt giữa chừng thường là do giới hạn đầu ra quá thấp so với số nhân vật đang theo dõi.'
+    },
+    {
+      id: 'cham-chua-xem',
+      topic: 'Chấm vàng trên quả cầu',
+      keywords: ['chấm vàng', 'chấm', 'chưa xem', 'thông báo', 'quả cầu', 'dấu hiệu'],
+      text: 'Chấm vàng ở góc quả cầu nghĩa là có engine đã chạy xong mà bạn chưa mở ra xem. Nó ghi nhớ vòng cuối cùng bạn ĐÃ MỞ RA, và sáng lên khi engine đã đi xa hơn.\n'
+        + 'Sáng cho bất kỳ mặt nào có diễn biến mới, kể cả mặt đang không hiển thị. Mở bảng hoặc lật sang mặt đó là tắt. Vẫn thấy được khi quả cầu đã nép vào cạnh màn hình — đó chính là lúc cần nó nhất.\n'
+        + 'Mới cài thì chấm không sáng, vì chưa từng xem lần nào không có nghĩa là có gì mới.'
+    },
+    {
+      id: 'phuong-an-tavern',
+      topic: 'Chép cấu hình từ phương án đã lưu của SillyTavern',
+      keywords: ['phương án', 'connection manager', 'tavern', 'khỏi gõ lại', 'chép cấu hình', 'profile'],
+      text: 'Tab API Riêng có mục đọc danh sách Connection Manager của SillyTavern và chép URL cùng tên model xuống, khỏi gõ lại lần thứ ba.\n'
+        + 'KHOÁ API thì Tavern giữ riêng và không đưa ra ngoài, nên phần đó vẫn phải tự điền. Bản Tavern cũ không có Connection Manager thì mục này tự ẩn đi.'
+    },
+    {
       id: 'eirlys',
       topic: 'Eirlys là ai và làm được gì',
       keywords: ['eirlys', 'quản gia', 'trợ lý', 'bạn là ai', 'hỏi đáp', 'kỹ năng'],
