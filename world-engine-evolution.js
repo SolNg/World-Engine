@@ -939,9 +939,9 @@ Quy tắc chú thích:
     // Kích hoạt đèn xanh-đỏ: quét hội thoại gần đây mà chính extension này đưa vào diễn biến (tách rời, không đọc quét chat của SillyTavern)
     const worldbookScanText = dialogueText || `${userMsg || ''}\n${aiMsg || ''}`;
     const worldbookSection = await window.WORLD_ENGINE_WORLDBOOK?.buildPromptSection?.(worldbookScanText) || '';
-    let memoryEngineSection = '';
+    let npcEngineSection = '';
     try {
-      memoryEngineSection = window.NPC_ENGINE?.buildWorldEngineContext?.(state) || '';
+      npcEngineSection = window.NPC_ENGINE?.buildWorldEngineContext?.(state) || '';
     } catch (error) {
       // Ngữ cảnh xuyên engine tùy chọn phải được cách ly lỗi: sự cố của npc engine không được làm gián đoạn việc diễn biến thế giới.
       console.error('[World Engine] Đọc ngữ cảnh của npc engine thất bại (đã cách ly)', error);
@@ -992,7 +992,7 @@ Quy tắc chú thích:
     const prompt = segEngineRole + '\n\n' + ENTITY_ID_PROTOCOL + '\n\n' + segCausalSteps
       + '\n\n========== Quy Tắc Diễn Biến Thế Giới ==========\n' + fullRules
       + '\n\n' + worldbookSection
-      + (memoryEngineSection ? '\n\n' + memoryEngineSection : '')
+      + (npcEngineSection ? '\n\n' + npcEngineSection : '')
       + '\n\n' + segStateBlock
       + '\n\n' + segDialogue
       + '\n\n' + segOutputInstructions
@@ -1008,7 +1008,7 @@ Quy tắc chú thích:
       { key: 'causal-steps',   label: '③ Kiểm Tra Nhân Quả (10 Bước)',         content: segCausalSteps },
       { key: 'rules',          label: '④ Quy Tắc Diễn Biến Thế Giới',          content: fullRules },
       { key: 'worldbook',      label: '⑤ Chèn World Book',                     content: worldbookSection },
-      { key: 'memory-engine',  label: '⑤b Chèn Nhân Vật Trọng Yếu Và Dự Định Từ NPC Engine', content: memoryEngineSection },
+      { key: 'npc-engine',     label: '⑤b Chèn Nhân Vật Trọng Yếu Và Dự Định Từ NPC Engine', content: npcEngineSection },
       { key: 'state',          label: '⑥ Trạng Thái Thế Giới Hiện Tại (JSON)', content: segStateBlock },
       { key: 'dialogue',       label: '⑦ Hội Thoại Gần Đây',                   content: segDialogue },
       { key: 'output-format',  label: '⑧ Giải Thích Trường Xuất JSON',        content: segOutputInstructions },
